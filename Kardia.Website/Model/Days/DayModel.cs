@@ -23,6 +23,9 @@ public sealed class DayPageModel : AppPageModel
 
     /// <summary>Gets or sets this week's plan (Today only).</summary>
     public PlanDTO? Plan { get; set; }
+
+    /// <summary>Gets or sets the seven days of the week strip, oldest first (the day shown is one of them).</summary>
+    public List<DaySummaryDTO> Week { get; set; } = [];
 }
 
 /// <summary>
@@ -49,6 +52,7 @@ public sealed class DayModel(KardiaClient apiClient) : WebsiteBaseModel(apiClien
         page.Day = day.Data;
         page.LastSyncAt = day.Data.LastSyncAt;
         page.Date = day.Data.Date;
+        page.Week = await WeekAsync(page, userId);
         if (page.Section == AppSection.Today)
         {
             // The cards of Today, fetched together.
@@ -64,5 +68,21 @@ public sealed class DayModel(KardiaClient apiClient) : WebsiteBaseModel(apiClien
         }
 
         return page;
+    }
+
+    /// <summary>
+    /// The week strip: the last seven days while the day shown is one of them, so picking a day moves the marker and not
+    /// the strip; further back, the days around the one shown.
+    /// </summary>
+    private async Task<List<DaySummaryDTO>> WeekAsync(DayPageModel page, string userId)
+    {
+        if (page.IsToday)
+        {
+            return [.. page.Day.Recent.TakeLast(7)];
+        }
+
+        var last = page.Today.DayNumber - page.Date.DayNumber < 7 ? page.Today : page.Date.AddDays(3);
+        var week = await CallAsync(() => ApiClient.DayRangeAsync(userId, last.AddDays(-6), last));
+        return week.Data ?? [.. page.Day.Recent.TakeLast(7)];
     }
 }

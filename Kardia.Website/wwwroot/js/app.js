@@ -1,5 +1,7 @@
-/* Kardia — the app's small bits of behaviour: journal tags, the Apple Watch key, copy buttons and confirmations.
-   Pages are rendered on the server; this only handles what changes without a reload. */
+/* Kardia — the app's small bits of behaviour: journal tags, the Apple Watch key, copy buttons, light and dark, the menu,
+   reading a chart with a finger, and the AI cards. Pages are rendered on the server; this only handles what changes
+   without a reload. window.Kardia.init(root) wires up a page's content: once for the page that was opened, and again for
+   every page motion.js swaps in. */
 (function () {
   "use strict";
   var token = (document.querySelector('meta[name="request-verification-token"]') || {}).content || "";
@@ -22,8 +24,21 @@
     return (result && result.validationErrors && result.validationErrors.length ? result.validationErrors.map(function (e) { return e.message; }).join(" ") : "Something went wrong. Try again.");
   }
 
+  var light = function () { return document.documentElement.getAttribute("data-theme") === "light"; };
+
+  /* The phone's status bar takes the colour at the top of the sky. */
+  var paintBar = function () {
+    var meta = document.querySelector("meta[data-theme-color]");
+    var app = document.querySelector("[data-app]");
+    if (!meta || !app) return;
+    var tops = { today: ["#AED8FF", "#0A1630"], recovery: ["#A6EBCB", "#041C16"], sleep: ["#0F1138", "#06071A"], strain: ["#FFBF95", "#1E0B12"], energy: ["#96DEF8", "#031626"] };
+    meta.setAttribute("content", (tops[app.getAttribute("data-scene")] || tops.today)[light() ? 0 : 1]);
+  };
+
+  var init = function (root) {
+
   /* Journal tags: one tap marks or unmarks, the server answers with the day's journal. */
-  document.querySelectorAll("[data-journal]").forEach(function (box) {
+  root.querySelectorAll("[data-journal]").forEach(function (box) {
     var date = box.getAttribute("data-date");
     box.addEventListener("click", function (event) {
       var button = event.target.closest("button[data-tag]");
@@ -34,6 +49,7 @@
       post("/journal/set", { date: date, tag: button.getAttribute("data-tag"), on: on })
         .then(function (result) {
           if (!result.isValid) { button.setAttribute("aria-pressed", String(!on)); alert(errorText(result)); return; }
+          changed();
           var status = document.querySelector("[data-journal-status]");
           if (status) status.textContent = on ? "Saved: " + button.textContent.trim() : "Removed: " + button.textContent.trim();
         })
@@ -42,26 +58,8 @@
     });
   });
 
-  /* Copy buttons: data-copy="#id" or data-copy-text="…". */
-  document.addEventListener("click", function (event) {
-    var button = event.target.closest("[data-copy], [data-copy-text]");
-    if (!button) return;
-    var text = button.getAttribute("data-copy-text");
-    if (text === null) { var source = document.querySelector(button.getAttribute("data-copy")); text = source ? (source.value || source.textContent).trim() : ""; }
-    if (!text) return;
-    var done = function () {
-      var label = button.querySelector("[data-label]");
-      var old = label ? label.textContent : null;
-      if (label) label.textContent = "Copied";
-      button.classList.add("copied");
-      setTimeout(function () { if (label) label.textContent = old; button.classList.remove("copied"); }, 1600);
-    };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done);
-    else { var area = document.createElement("textarea"); area.value = text; document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove(); done(); }
-  });
-
   /* Apple Watch key: make one (shown once) or revoke it. */
-  var keyPanel = document.querySelector("[data-key-panel]");
+  var keyPanel = root.querySelector("[data-key-panel]");
   if (keyPanel) {
     var show = keyPanel.querySelector("[data-key-new]");
     keyPanel.addEventListener("click", function (event) {
@@ -93,7 +91,7 @@
   }
 
   /* Setup guides: Health Auto Export / Shortcut tabs. */
-  document.querySelectorAll("[data-tabs]").forEach(function (group) {
+  root.querySelectorAll("[data-tabs]").forEach(function (group) {
     var buttons = group.querySelectorAll("[role=tab]");
     buttons.forEach(function (button) {
       button.addEventListener("click", function () {
@@ -107,66 +105,96 @@
     });
   });
 
-  /* Forms that save as soon as a choice changes (sleep goal, appearance). The page comes back where you were. */
-  var SCROLL_KEY = "kardia-scroll";
-  try {
-    var kept = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "null");
-    sessionStorage.removeItem(SCROLL_KEY);
-    if (kept && kept.path === location.pathname) {
-      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-      window.scrollTo({ top: kept.y, behavior: "instant" });
-    }
-  } catch (e) { /* storage off: the page opens at the top */ }
-
-  /* Light and dark switch in place with a soft cross-fade, and save in the background. */
-  var applyTheme = function (choice) {
-    var root = document.documentElement;
-    var light = choice === "light" || (choice === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
-    var paint = function () {
-      root.setAttribute("data-theme", light ? "light" : "dark");
-      var meta = document.querySelector("meta[data-theme-color]");
-      if (meta) meta.setAttribute("content", light ? "#F2F3F5" : "#0B0C0F");
-      var scheme = document.querySelector('meta[name="color-scheme"]');
-      if (scheme) scheme.setAttribute("content", choice === "system" ? "dark light" : light ? "light" : "dark");
-    };
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) { paint(); return; }
-    if (document.startViewTransition) {
-      root.classList.add("theme-vt");
-      var vt = document.startViewTransition(paint);
-      vt.finished.finally(function () { root.classList.remove("theme-vt"); });
-    } else {
-      root.classList.add("theme-fade");
-      paint();
-      setTimeout(function () { root.classList.remove("theme-fade"); }, 380);
-    }
-  };
-
-  document.querySelectorAll("form[data-autosubmit]").forEach(function (form) {
+  /* Forms that save as soon as a choice changes (appearance). */
+  root.querySelectorAll("form[data-theme-form]").forEach(function (form) {
     form.addEventListener("change", function () {
-      if (form.hasAttribute("data-theme-form")) {
-        var picked = form.querySelector("input[name=theme]:checked");
-        if (!picked) return;
-        applyTheme(picked.value);
-        fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" }).catch(function () { form.submit(); });
-        return;
-      }
-      try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ path: location.pathname, y: window.scrollY })); } catch (e) { /* fine */ }
-      form.submit();
+      var picked = form.querySelector("input[name=theme]:checked");
+      if (picked) setTheme(picked.value);
+    });
+  });
+
+  /* Tonight's sleep goal: the bedtime answers at once, the choice is saved behind it. */
+  root.querySelectorAll("form[data-goal-form]").forEach(function (form) {
+    form.addEventListener("change", function () {
+      var labels = Array.prototype.slice.call(form.querySelectorAll("label"));
+      var at = labels.findIndex(function (l) { return l.querySelector("input").checked; });
+      if (at < 0) return;
+      form.style.setProperty("--i", at);
+      var card = form.closest(".card");
+      card.querySelector("[data-goal-bed]").textContent = labels[at].getAttribute("data-bed");
+      card.querySelector("[data-goal-sleep]").textContent = labels[at].getAttribute("data-sleep");
+      changed();
+      fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) form.submit(); }).catch(function () { form.submit(); });
+    });
+  });
+
+  /* A line you can read with a finger: the marker jumps to the nearest day and the number follows. */
+  root.querySelectorAll("[data-scrub]").forEach(function (plot) {
+    var days = JSON.parse(plot.getAttribute("data-scrub"));
+    var card = plot.closest("[data-scrub-card]");
+    var box = plot.querySelector(".draw-box"), hair = plot.querySelector(".hair"), grip = plot.querySelector(".grip");
+    var value = card.querySelector("[data-scrub-value]"), when = card.querySelector("[data-scrub-when]");
+    var shown = -1;
+    var show = function (i) {
+      if (i === shown) return;
+      shown = i;
+      var d = days[i];
+      hair.style.left = grip.style.left = d[0] + "%";
+      grip.style.top = d[1] + "%";
+      value.textContent = d[2];
+      when.textContent = i === days.length - 1 ? when.getAttribute("data-now") : d[3];
+    };
+    var read = function (e) {
+      var b = box.getBoundingClientRect(), at = (e.clientX - b.left) / b.width * 100, best = 0;
+      days.forEach(function (d, i) { if (Math.abs(d[0] - at) < Math.abs(days[best][0] - at)) best = i; });
+      plot.classList.add("reading");
+      show(best);
+    };
+    var rest = function () { plot.classList.remove("reading"); show(days.length - 1); };
+    plot.addEventListener("pointerdown", read);
+    plot.addEventListener("pointermove", read);
+    plot.addEventListener("pointerleave", rest);
+    plot.addEventListener("pointercancel", rest);
+  });
+
+  /* A minute of breathing over the page, without leaving it. */
+  root.querySelectorAll("[data-breathe-open]").forEach(function (link) {
+    link.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      var over = document.createElement("div");
+      over.className = "breathe-over";
+      over.setAttribute("role", "dialog");
+      over.setAttribute("aria-modal", "true");
+      over.setAttribute("aria-label", "Guided breathing");
+      over.innerHTML = '<div class="air" aria-hidden="true"><i></i><i></i><i></i></div><div class="words"><b>Breathe in</b><b>Breathe out</b><span></span></div>' +
+        '<div class="acts"><button type="button" class="btn">Done</button><a class="btn ghost" href="/breathe">Longer</a></div>';
+      var left = 60, words = over.querySelector("span"), done = over.querySelector("button");
+      var tell = function () { words.textContent = left === 1 ? "1 second left" : left + " seconds left"; };
+      var close = function () { clearInterval(clock); document.removeEventListener("keydown", key); over.remove(); link.focus({ preventScroll: true }); };
+      var key = function (event) { if (event.key === "Escape") close(); };
+      var clock = setInterval(function () { left--; if (left <= 0) close(); else tell(); }, 1000);
+      tell();
+      done.addEventListener("click", close);
+      document.addEventListener("keydown", key);
+      document.body.appendChild(over);
+      done.focus();
     });
   });
 
   /* Print or save as PDF. */
-  document.querySelectorAll("[data-print]").forEach(function (button) {
+  root.querySelectorAll("[data-print]").forEach(function (button) {
     button.addEventListener("click", function () { window.print(); });
   });
 
   /* AI coach on the AI screen: start an analysis, then wait for the report (a local model can take minutes). */
-  var analyse = document.querySelector("[data-ai-analyse]");
+  var analyse = root.querySelector("[data-ai-analyse]");
   if (analyse) {
-    var wait = document.querySelector("[data-ai-wait]");
-    var failure = document.querySelector("[data-ai-error]");
+    var wait = root.querySelector("[data-ai-wait]");
+    var failure = root.querySelector("[data-ai-error]");
     var poll = function () {
+      if (!analyse.isConnected) return;
       fetch("/coach/state", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
         .then(function (r) { return r.json(); })
         .then(function (result) {
@@ -189,7 +217,7 @@
   }
 
   /* AI cards on every screen: a short report about that screen, written in place. */
-  document.querySelectorAll("[data-ai-card]").forEach(function (card) {
+  root.querySelectorAll("[data-ai-card]").forEach(function (card) {
     var topic = card.getAttribute("data-topic");
     var date = card.getAttribute("data-date");
     var query = "?topic=" + encodeURIComponent(topic) + (date ? "&date=" + date : "");
@@ -200,11 +228,11 @@
     var item = function (tag, text, cls) { var el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; return el; };
 
     var paint = function (state) {
-      if (!state || !state.enabled) { card.hidden = true; return; }
+      if (!state || !state.enabled) { if (card.classList.contains("ai-card")) card.hidden = true; return; }
       card.hidden = false;
       var running = Boolean(state.running);
       go.disabled = running;
-      go.querySelector("[data-label]").textContent = running ? "Analysing…" : state.report ? "Again" : "Ask AI";
+      go.querySelector("[data-label]").textContent = running ? "Analysing…" : state.report ? "Again" : card.getAttribute("data-ask");
       q("[data-ai-wait]").hidden = !running;
       q("[data-ai-error]").hidden = !state.error;
       q("[data-ai-error]").textContent = state.error || "";
@@ -228,6 +256,7 @@
     };
 
     var load = function () {
+      if (!card.isConnected) return Promise.resolve();
       return fetch("/coach/state" + query, { headers: { "Accept": "application/json" }, credentials: "same-origin" })
         .then(function (r) { return r.json(); })
         .then(function (result) {
@@ -255,7 +284,7 @@
   });
 
   /* Admin: delete an account. */
-  document.querySelectorAll("[data-delete-user]").forEach(function (button) {
+  root.querySelectorAll("[data-delete-user]").forEach(function (button) {
     button.addEventListener("click", function () {
       if (!confirm("Delete " + button.getAttribute("data-name") + " and all their data? This can't be undone.")) return;
       post("/settings/users/delete", { identifier: button.getAttribute("data-delete-user") }).then(function (result) {
@@ -264,4 +293,93 @@
       });
     });
   });
+
+  };
+
+  /* Copy buttons: data-copy="#id" or data-copy-text="…". */
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-copy], [data-copy-text]");
+    if (!button) return;
+    var text = button.getAttribute("data-copy-text");
+    if (text === null) { var source = document.querySelector(button.getAttribute("data-copy")); text = source ? (source.value || source.textContent).trim() : ""; }
+    if (!text) return;
+    var done = function () {
+      var label = button.querySelector("[data-label]");
+      var old = label ? label.textContent : null;
+      if (label) label.textContent = "Copied";
+      button.classList.add("copied");
+      setTimeout(function () { if (label) label.textContent = old; button.classList.remove("copied"); }, 1600);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done);
+    else { var area = document.createElement("textarea"); area.value = text; document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove(); done(); }
+  });
+
+  /* Pages kept in memory are out of date once something was saved. */
+  var changed = function () { document.dispatchEvent(new Event("kardia:changed")); };
+
+  /* Light and dark switch in place with a soft cross-fade, and save in the background. */
+  var applyTheme = function (choice) {
+    var root = document.documentElement;
+    var bright = choice === "light" || (choice === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+    var paint = function () {
+      root.setAttribute("data-theme", bright ? "light" : "dark");
+      var scheme = document.querySelector('meta[name="color-scheme"]');
+      if (scheme) scheme.setAttribute("content", choice === "system" ? "dark light" : bright ? "light" : "dark");
+      paintBar();
+    };
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still || !document.startViewTransition) { paint(); return; }
+    root.classList.add("theme-vt");
+    document.startViewTransition(paint).finished.finally(function () { root.classList.remove("theme-vt"); });
+  };
+  var setTheme = function (choice) {
+    applyTheme(choice);
+    changed();
+    var body = new URLSearchParams();
+    body.append("theme", choice);
+    fetch("/settings/theme", { method: "POST", headers: { "RequestVerificationToken": token }, body: body, credentials: "same-origin", redirect: "manual" })
+      .catch(function () { /* saved with the next change */ });
+  };
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest("[data-theme-flip]")) return;
+    var next = light() ? "dark" : "light";
+    setTheme(next);
+    var radio = document.querySelector('[data-theme-form] input[value="' + next + '"]');
+    if (radio) radio.checked = true;
+  });
+
+  /* The menu behind the avatar. */
+  var menu = document.querySelector("[data-menu]");
+  if (menu) {
+    var opener = null;
+    var closeMenu = function () {
+      if (menu.hidden || menu.classList.contains("closing")) return;
+      menu.classList.add("closing");
+      setTimeout(function () { menu.hidden = true; menu.classList.remove("closing"); }, 200);
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+    document.addEventListener("click", function (event) {
+      var open = event.target.closest("[data-menu-open]");
+      if (open && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        opener = open;
+        menu.hidden = false;
+        var first = menu.querySelector("a, button");
+        if (first) first.focus({ preventScroll: true });
+        return;
+      }
+      if (event.target.closest("[data-menu-close]") || (event.target.closest("a[href]") && menu.contains(event.target))) closeMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closeMenu();
+      if (event.key !== "Tab" || menu.hidden) return;
+      var stops = menu.querySelectorAll("a, button"), first = stops[0], last = stops[stops.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+  }
+
+  window.Kardia = { init: init, paintBar: paintBar };
+  init(document);
+  paintBar();
 })();

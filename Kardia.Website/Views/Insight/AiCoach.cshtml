@@ -7,7 +7,7 @@
     var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">@(coach.Enabled ? $"{(coach.Provider switch { "anthropic" => "Claude", "gemini" => "Gemini", _ => "AI" })} · {coach.Model}" : "Not set up")</div>
         <h1>AI coach</h1>
@@ -15,7 +15,7 @@
     @if (coach.Enabled)
     {
         <div class="head-acts">
-            <button class="btn slp" type="button" data-ai-analyse data-running="@(coach.Running ? "true" : "false")" @(coach.Running ? "disabled" : "")>
+            <button class="btn ai" type="button" data-ai-analyse data-running="@(coach.Running ? "true" : "false")" @(coach.Running ? "disabled" : "")>
                 @Icons.Get("sparkle")<span data-label>@(coach.Running ? "Analysing…" : report is null ? "Analyse my data" : "Analyse again")</span>
             </button>
         </div>
@@ -42,15 +42,12 @@ else
     @if (report is not null)
     {
         <div class="row">
-            <section class="card w2 coach rise" style="--d:1">
-                <div class="coach-head">
-                    <span class="coach-ico">@Icons.Get("sparkle")</span>
-                    <span class="kicker" style="color:var(--slp-text)">@TimeZoneInfo.ConvertTime(report.GeneratedAt, Clock.Zone).ToString("d MMM, HH:mm", inv) · @report.DaysAnalysed days analysed</span>
-                </div>
-                <p class="coach-lead" style="font-size:22px">@report.Headline</p>
-                <p style="color:var(--text-2);line-height:1.6;white-space:pre-line">@report.Summary</p>
+            <section class="card w2 rise">
+                <p class="coach-lead">@report.Headline</p>
+                <p style="white-space:pre-line">@report.Summary</p>
+                <small class="muted">Written @TimeZoneInfo.ConvertTime(report.GeneratedAt, Clock.Zone).ToString("d MMM, HH:mm", inv) from @report.DaysAnalysed days</small>
             </section>
-            <section class="card rise" style="--d:2">
+            <section class="card rise">
                 <div class="card-head"><h2>This week, do this</h2></div>
                 <ol class="steps">
                     @foreach (var action in report.Actions)
@@ -64,14 +61,14 @@ else
         <div class="row">
             @if (report.WentWell.Count > 0)
             {
-                <section class="card rise" style="--d:3">
+                <section class="card rise">
                     <div class="card-head"><h2>Going well</h2></div>
                     <ul class="tips">@foreach (var line in report.WentWell) { <li class="Good">@line</li> }</ul>
                 </section>
             }
             @if (report.Watch.Count > 0)
             {
-                <section class="card rise" style="--d:4">
+                <section class="card rise">
                     <div class="card-head"><h2>Keep an eye on</h2></div>
                     <ul class="tips">@foreach (var line in report.Watch) { <li class="Caution">@line</li> }</ul>
                 </section>
@@ -89,6 +86,6 @@ else
 
     <div class="notice rise">
         @Icons.Get("shield")
-        <p>Only numbers are sent to @(coach.Provider switch { "anthropic" => "Anthropic", "gemini" => "Google", _ => "the AI provider" }) — daily scores, sleep times and averages for the last 30 days. Not your name, your account or your heart rate minute by minute. The AI can be wrong and isn't medical advice.</p>
+        <p>Only numbers are sent to @(coach.Provider switch { "anthropic" => "Anthropic", "gemini" => "Google", _ => "the AI provider" }): daily scores, sleep times and averages for the last 30 days. Not your name, your account or your heart rate minute by minute. The AI can be wrong and isn't medical advice.</p>
     </div>
 }

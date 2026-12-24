@@ -146,12 +146,14 @@
 - **Accounts for the house**: everyone sees only their own data; the first account (protected by a setup key) is the
   admin. Sign-ups can be closed.
 - **Sign in with Discord**: link it to your account in Settings (the password keeps working), or sign up with it.
-- **Phone and computer**: the same pages, a tab bar on the phone and a sidebar on the computer; adds to the Home Screen
-  like an app. A calm, flat look (plain cards, flat rings, Manrope): **dark** by default, **light** or **automatic** in
-  Settings › Appearance.
+- **Phone and computer**: the same pages and the same floating tab bar on both; adds to the Home Screen like an app. The
+  rest of the screens are behind your initials at the top.
+- **A living sky**: one painted sky stays behind every screen and changes with it (day on Today, hills on Recovery, night
+  on Sleep, sunset on Strain, sea on Energy) while the rings fly to their new place. **Dark** by default, **light** with
+  the button at the top, or **automatic** in Settings › Appearance; still when the device asks for less motion.
 - **Demo mode**: four months of believable sample data in memory, no SQL Server needed — to try it, or to take
   screenshots.
-- **Nothing from the internet at runtime**: the font (Manrope) and the icons ship with the app.
+- **Nothing from the internet at runtime**: the font (Figtree) and the icons ship with the app.
 
 ## Screenshots
 
@@ -165,7 +167,7 @@
 <img src="docs/images/insights.png" alt="Phone: Health Monitor, weekly plan, weekly report and the AI coach">
 
 ### Stress, calendar and breathing
-<img src="docs/images/everyday.png" alt="Phone: stress and energy, the recovery calendar, guided breathing and trends">
+<img src="docs/images/everyday.png" alt="Phone: energy and stress, the recovery calendar, guided breathing and trends">
 
 ### On the computer
 <table>
@@ -191,7 +193,7 @@
 </tr>
 <tr>
 <td width="50%"><b>AI coach</b> (an example report on the demo data)<br><img src="docs/images/desktop-coach.png" alt="AI coach: a short report on the last 30 days and three things to do this week"></td>
-<td width="50%"><b>Light theme</b><br><img src="docs/images/desktop-light.png" alt="Today in the light theme"></td>
+<td width="50%"><b>Dark theme</b><br><img src="docs/images/desktop-dark.png" alt="Today in the dark theme"></td>
 </tr>
 <tr>
 <td width="50%"><b>Journal</b><br><img src="docs/images/desktop-journal.png" alt="Journal: today's habits and what moves your recovery"></td>
@@ -457,5 +459,5 @@ JSON, every call with the `x-api-key` header. `userId` is the account's id (32 h
 
 ## Licences
 
-Font: Manrope, SIL Open Font License (`Kardia.Website/wwwroot/fonts`).
+Font: Figtree, SIL Open Font License (`Kardia.Website/wwwroot/fonts`).
 Not affiliated with Apple, WHOOP or Bevel; Apple Watch and Apple Health are trademarks of Apple Inc.

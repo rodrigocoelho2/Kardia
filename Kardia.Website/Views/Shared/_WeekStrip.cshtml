@@ -1,23 +1,20 @@
 @model Kardia.Website.Model.Days.DayPageModel
 @{
-    var path = Context.Request.Path.Value ?? "/";
-    var section = Model.Section;
-    var week = Model.Day.Recent.TakeLast(7).ToList();
+    var path = Model.Section switch { AppSection.Recovery => "/recovery", AppSection.Sleep => "/sleep", AppSection.Strain => "/strain", AppSection.Stress => "/energy", _ => "/" };
+    var week = Model.Week;
+    var at = Math.Max(0, week.FindIndex(d => d.Date == Model.Date));
+    string Href(DateOnly date) => date >= Model.Today ? path : $"{path}?date={Fmt.Iso(date)}";
 }
-@* The last seven days as small rings (recovery, sleep or strain, by page); tap one to open it. *@
-<nav class="week rise" aria-label="Last 7 days">
+@* Seven days as small rings (recovery, or the number of the screen). Tap one to open it; swipe the strip for the week before. *@
+<nav class="week" aria-label="Days" data-slot="week" data-no-swipe style="--i:@at"
+     data-before="@Href(Model.Date.AddDays(-7))" data-after="@(Model.IsToday ? null : Href(Model.Date.AddDays(7)))">
+    <span class="thumb" aria-hidden="true"></span>
     @foreach (var item in week)
     {
-        var (fraction, colour, text) = section switch
-        {
-            AppSection.Sleep => ((item.SleepPerformance ?? 0) / 100.0, "var(--slp)", item.SleepPerformance?.ToString() ?? "—"),
-            AppSection.Strain => ((item.Strain ?? 0) / 21, "var(--str)", Fmt.One(item.Strain)),
-            _ => ((item.Recovery ?? 0) / 100.0, item.Zone switch { RecoveryZone.Medium => "var(--mid)", RecoveryZone.Low => "var(--low)", _ => "var(--rec)" }, item.Recovery?.ToString() ?? "—"),
-        };
-        var href = item.Date == Model.Today ? path : $"{path}?date={Fmt.Iso(item.Date)}";
-        <a href="@href" aria-current="@(item.Date == Model.Date ? "date" : null)" aria-label="@Fmt.ShortDate(item.Date)">
-            <span>@(item.Date == Model.Today ? "Today" : Fmt.Weekday(item.Date))</span>
-            <span class="mr">@Charts.MiniRing(fraction, colour)<span>@text</span></span>
+        var (fraction, palette, text) = StageModel.Small(Model.Section, item);
+        <a href="@Href(item.Date)" aria-current="@(item.Date == Model.Date ? "date" : null)" aria-label="@Fmt.ShortDate(item.Date), @text">
+            <small>@(item.Date == Model.Today ? "Today" : Fmt.Weekday(item.Date))</small>
+            <span>@Charts.MiniRing(fraction, palette)<b class="@(text.Length > 3 ? "long" : null)">@text</b></span>
         </a>
     }
 </nav>

@@ -5,7 +5,6 @@
     var health = Model.Day.Health;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var outside = health.Signs.Count(static s => s.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside);
-    var state = !health.Ready ? "none" : outside >= 2 ? "far" : outside == 1 ? "out" : "in";
     var headline = !health.Ready ? "Learning your ranges"
         : outside == 0 ? $"All {health.Judged} signs in your range"
         : outside == 1 ? "1 sign outside your range"
@@ -17,26 +16,26 @@
     string Pct(double value) => Math.Clamp(value, 0, 100).ToString("0.0", inv) + "%";
 }
 
-<partial name="_PageHead" model="Model" />
+<header class="head">
+    <div>
+        <div class="eyebrow">@Fmt.LongDate(Model.Date)</div>
+        <h1>Health Monitor</h1>
+    </div>
+    <div class="head-acts"><partial name="_DateNav" model="Model" /></div>
+</header>
 
-<div class="row">
-    <section class="card hero hm-hero hm-@state rise" style="--d:1">
-        <div class="ambient" aria-hidden="true"></div>
+    <section class="over">
         <div class="hm-dots" aria-hidden="true">
             @foreach (var sign in health.Signs)
             {
                 <span class="hm-dot @Fmt.SignClass(sign.Status)">@Icons.Get(Fmt.SignIcon(sign.Key))</span>
             }
         </div>
-        <h2 style="font-size:24px">@headline</h2>
+        <h2>@headline</h2>
         <p class="lead">@lead</p>
-        <div class="head-acts" style="justify-content:center">
-            <a class="btn ghost small" href="/health/report?days=30">@Icons.Get("calendar")30-day report</a>
-            <a class="btn ghost small" href="/health/report?days=180">@Icons.Get("calendar")6-month report</a>
-        </div>
     </section>
 
-    <section class="card w2 rise" style="--d:2">
+    <section class="card rise">
         <div class="card-head">
             <h2>Last night</h2>
             <span class="side-note">against your typical range (30 days)</span>
@@ -62,25 +61,28 @@
                 </div>
             </div>
         }
+        <div class="head-acts">
+            <a class="btn ghost small" href="/health/report?days=30">@Icons.Get("calendar")30-day report</a>
+            <a class="btn ghost small" href="/health/report?days=180">@Icons.Get("calendar")6-month report</a>
+        </div>
     </section>
-</div>
 
 <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Health, Model.IsToday ? null : Model.Date, "What do my signs say?")' />
 <div class="grid-2">
     @foreach (var series in Model.History.Signs)
     {
         var points = series.Days.Select(static d => new Charts.SeriesPoint(d.Date, d.Value, d.Low, d.High, Fmt.SignClass(d.Status))).ToList();
-        <section class="card rise" style="--d:3">
+        <section class="card rise">
             <div class="card-head">
                 <h2>@series.Name</h2>
                 <span class="side-note">@series.InRangeDays in range · @series.OutsideDays outside</span>
             </div>
-            @Charts.Series(points, "ser-" + series.Key, $"{series.Name} over 30 days with your typical range", series.Decimals, 520, 150)
+            @Charts.Series(points, "ser-" + series.Key, $"{series.Name} over 30 days with your typical range", series.Decimals)
         </section>
     }
 </div>
 
-<div class="notice rise" style="--d:4">
+<div class="notice rise">
     @Icons.Get("info")
     <p>The Health Monitor shows when your overnight numbers leave the range that's typical for you; it can't tell you why. Kardia isn't a medical device and doesn't diagnose anything. If you feel unwell, or a sign stays outside its range for days, talk to a doctor.</p>
 </div>

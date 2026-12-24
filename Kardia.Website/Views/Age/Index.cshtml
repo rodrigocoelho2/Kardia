@@ -27,19 +27,16 @@
     };
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">From your last 30 days</div>
         <h1>Biological age</h1>
     </div>
 </header>
 
-<partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Age, null, "What would make my body younger?")' />
-
-
 @if (!age.HasBirthDate)
 {
-    <section class="card empty rise" style="--d:1">
+    <section class="card empty rise">
         <span class="ico-chip sky">@Icons.Get("calendar")</span>
         <h2>Add your date of birth</h2>
         <p>Biological age compares your heart, fitness and sleep with what's typical for your age and sex. Kardia needs to know both to start.</p>
@@ -48,7 +45,7 @@
 }
 else if (!age.Ready || age.BiologicalAge is not { } bio || age.ChronologicalAge is not { } calendar)
 {
-    <section class="card empty tint-age rise" style="--d:1">
+    <section class="card empty rise">
         <span class="ico-chip sky">@Icons.Get("age")</span>
         <h2>Learning your body</h2>
         <p>Biological age needs @age.DaysNeeded days of Apple Watch data so one bad night doesn't decide it. You have @age.DaysWithData.</p>
@@ -64,27 +61,23 @@ else
     double At(double value) => (value - low) / (high - low) * 100;
     var maxYears = Math.Max(2.5, age.Factors.Select(static f => Math.Abs(f.Years)).DefaultIfEmpty(0).Max());
 
-    <section class="card age-hero tint-age rise" style="--d:1">
-        <div class="ambient" aria-hidden="true" style="--amb: rgba(124,199,255,0.18);left:22%;top:-40px"></div>
-        <div style="display:flex;flex-direction:column;gap:14px;position:relative">
-            <span class="kicker">Your body is</span>
-            <div class="age-big num">@bio.ToString("0.0", inv)<small> years</small></div>
+    <section class="over">
+            <div class="age-big"><b data-n="@bio.ToString("0.0", inv)">@bio.ToString("0.0", inv)</b><small> years</small></div>
             <div class="age-diff">
                 @if (Math.Abs(difference) < 0.5)
                 {
-                    <span>Right on your calendar age of @calendar.ToString("0")</span>
+                    <span>Right on your calendar age of @((int)calendar)</span>
                 }
                 else
                 {
-                    <span class="@(difference < 0 ? "good-t" : "warn-t")">@Math.Abs(difference).ToString("0.0", inv) years @(difference < 0 ? "younger" : "older")</span>
-                    <span class="muted" style="font-weight:500"> than your @calendar.ToString("0") on the calendar</span>
+                    <span>@Math.Abs(difference).ToString("0.0", inv) years @(difference < 0 ? "younger" : "older")</span>
+                    <span> than your @((int)calendar) on the calendar</span>
                 }
             </div>
             @if (age.Pace is { } pace)
             {
-                <span class="pace">@Icons.Get("trend")Ageing at <b>@pace.ToString("0.0", inv)×</b> @(pace < 1 ? "— slower than the calendar over the last 3 months" : pace > 1 ? "— faster than the calendar over the last 3 months" : "— in step with the calendar")</span>
+                <p class="lead">Ageing at <b>@pace.ToString("0.0", inv)×</b>@(pace < 1 ? ", slower than the calendar over the last 3 months" : pace > 1 ? ", faster than the calendar over the last 3 months" : ", in step with the calendar")</p>
             }
-        </div>
         <div class="age-scale" aria-hidden="true">
             <div class="track">
                 <span class="pin cal" style="left:@Pct(At(calendar))"></span>
@@ -92,14 +85,14 @@ else
             </div>
             <div class="marks">
                 <span style="left:@Pct(At(bio))"><b>@bio.ToString("0.0", inv)</b>biological</span>
-                <span style="left:@Pct(At(calendar))"><b>@calendar.ToString("0")</b>calendar</span>
+                <span style="left:@Pct(At(calendar))"><b>@((int)calendar)</b>calendar</span>
             </div>
-            <div class="scale" style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>@low.ToString("0") · younger</span><span>older · @high.ToString("0")</span></div>
         </div>
     </section>
 
+    <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Age, null, "What would make my body younger?")' />
     <div class="row">
-        <section class="card w2 rise" style="--d:2">
+        <section class="card w2 rise">
             <div class="card-head">
                 <h2>What makes it</h2>
                 <div class="legend">
@@ -125,18 +118,18 @@ else
             }
         </section>
 
-        <section class="card rise" style="--d:3">
+        <section class="card rise">
             <div class="card-head">
                 <h2>Last 6 months</h2>
                 <div class="legend">
-                    <span><i class="swatch" style="background:linear-gradient(90deg,#5BE3A6,#8E8CFF)"></i>Biological</span>
-                    <span><i class="swatch" style="background:var(--muted);height:2px;width:14px"></i>Calendar</span>
+                    <span><i class="swatch" style="background:var(--nrg-1)"></i>Biological</span>
+                    <span><i class="swatch" style="background:var(--muted);height:3px;width:16px"></i>Calendar</span>
                 </div>
             </div>
             @Charts.AgeHistory(age.History)
             <div class="notice">
                 @Icons.Get("info")
-                <span>An estimate, not a medical test. It weighs VO₂ max, resting heart rate, HRV, sleep, steps, training and BMI against published values for your age and sex, then moves slowly so one week can't swing it. Improve the factors on the left and it follows.</span>
+                <span>An estimate, not a medical test. It weighs VO₂ max, resting heart rate, HRV, sleep, steps, training and BMI against published values for your age and sex, then moves slowly so one week can't swing it. Improve the factors here and it follows.</span>
             </div>
         </section>
     </div>

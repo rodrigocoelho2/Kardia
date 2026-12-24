@@ -1,0 +1,16 @@
+@* The part of an AI card that fills in once a report is asked for (wwwroot/js/app.js). *@
+<div class="ai-wait" data-ai-wait hidden>
+    <span class="ai-pulse" aria-hidden="true"><i></i><i></i><i></i></span>
+    <p class="muted">Reading your numbers… a local model can take a minute or two.</p>
+</div>
+<p class="alert err" data-ai-error hidden></p>
+<div class="ai-body" data-ai-body hidden>
+    <b data-ai-headline></b>
+    <p data-ai-summary></p>
+    <ol class="steps" data-ai-actions></ol>
+    <details data-ai-more hidden>
+        <summary>Going well and what to watch@(Icons.Get("down"))</summary>
+        <ul class="tips" data-ai-lists></ul>
+    </details>
+    <small class="dim" data-ai-meta></small>
+</div>

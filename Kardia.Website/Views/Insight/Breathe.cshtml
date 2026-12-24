@@ -10,18 +10,18 @@
     };
 }
 
-<header class="head rise">
+<header class="head">
     <div>
-        <div class="eyebrow">Guided breathing · slows your heart and lifts HRV</div>
+        <div class="eyebrow">Slows your heart and lifts HRV</div>
         <h1>Breathe</h1>
     </div>
     <div class="head-acts">
-        <a class="btn ghost small" href="/stress">@Icons.Get("stress")Stress today</a>
+        <a class="btn ghost small" href="/energy#stress">@Icons.Get("stress")Stress today</a>
     </div>
 </header>
 
 <div class="row">
-    <section class="card w2 breathe rise" style="--d:1" data-breathe data-date="@Fmt.Iso(Model.Today)">
+    <section class="card w2 breathe rise" data-breathe data-date="@Fmt.Iso(Model.Today)">
         <div class="br-stage" aria-live="polite">
             <div class="br-orb" data-orb aria-hidden="true"><i></i><i></i><i></i></div>
             <div class="br-text">
@@ -45,7 +45,7 @@
         </div>
     </section>
 
-    <section class="card rise" style="--d:2">
+    <section class="card rise">
         <div class="card-head">
             <h2>Pattern</h2>
         </div>

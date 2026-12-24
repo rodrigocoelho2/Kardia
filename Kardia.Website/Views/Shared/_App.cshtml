@@ -2,80 +2,53 @@
 @{
     Layout = "_Layout";
     ViewData["Themed"] = true;
-    var currentSection = Model.Section;
-    string Current(AppSection s) => s == currentSection ? "page" : null!;
+    var screen = Model.Section;
+    var scene = Sky.Scene(screen);
+    ViewData["Scene"] = scene;
+    var dayPage = Model.Unavailable is null ? Model as Kardia.Website.Model.Days.DayPageModel : null;
+    var query = Model.IsToday || screen is AppSection.Calendar or AppSection.Report ? string.Empty : "?date=" + Fmt.Iso(Model.Date);
     var tabs = new[]
     {
         (AppSection.Today, "/", "today", "Today"),
         (AppSection.Recovery, "/recovery", "recovery", "Recovery"),
         (AppSection.Sleep, "/sleep", "sleep", "Sleep"),
         (AppSection.Strain, "/strain", "strain", "Strain"),
-        (AppSection.Age, "/age", "age", "Age"),
+        (AppSection.Stress, "/energy", "energy", "Energy"),
     };
-    var inMore = currentSection is AppSection.More or AppSection.Age or AppSection.Plan or AppSection.Trends or AppSection.Report or AppSection.AiCoach
-        or AppSection.Journal or AppSection.Stress or AppSection.Calendar or AppSection.Breathe or AppSection.Health or AppSection.Settings;
-    var dateQuery = Model.IsToday || currentSection is AppSection.Age or AppSection.Settings or AppSection.Plan or AppSection.Trends or AppSection.Report or AppSection.AiCoach or AppSection.More or AppSection.Calendar or AppSection.Breathe ? string.Empty : "?date=" + Fmt.Iso(Model.Date);
-    var lastSync = Model.LastSyncAt;
+    var current = Array.FindIndex(tabs, t => t.Item1 == screen);
+    // (Razor keeps data-* attributes that are null, so the two that are on or off are written whole.)
+    // Pages with their own script load in full; every other page is swapped in under the same sky (wwwroot/js/motion.js).
+    var whole = screen is AppSection.Settings or AppSection.Breathe;
 }
-<div class="app sec-@currentSection.ToString().ToLowerInvariant()">
-    <aside class="side">
-        <a class="brand" href="/">@Icons.Logo(34)Kardia</a>
-        <nav class="nav" aria-label="Kardia">
-            <span class="nav-h">Your day</span>
-            @foreach (var (s, href, icon, name) in tabs)
+<div class="app" data-app data-scene="@scene" data-stage="@(dayPage is null ? "off" : "on")" data-section="@screen.ToString().ToLowerInvariant()" @(whole ? "data-whole" : "")>
+    <partial name="_Sky" />
+    <div class="shell">
+        <header class="bar" data-slot="top">
+            @if (dayPage is not null)
             {
-                <a href="@(href)@(s is AppSection.Age ? string.Empty : dateQuery)" aria-current="@Current(s)">@Icons.Get(icon)@name</a>
+                <a class="hello" href="/calendar" aria-label="@Fmt.LongDate(Model.Date). Open the calendar">
+                    <small>@Fmt.LongDate(Model.Date)</small>
+                    <b>@(Model.IsToday ? Model.Greeting : $"How {Model.Date.DayOfWeek} went")</b>
+                </a>
             }
-            <span class="nav-h">Insights</span>
-            <a href="/health@(dateQuery)" aria-current="@Current(AppSection.Health)">@Icons.Get("shield")Health Monitor</a>
-            <a href="/stress@(dateQuery)" aria-current="@Current(AppSection.Stress)">@Icons.Get("stress")Stress &amp; energy</a>
-            <a href="/calendar" aria-current="@Current(AppSection.Calendar)">@Icons.Get("calendar")Calendar</a>
-            <a href="/plan" aria-current="@Current(AppSection.Plan)">@Icons.Get("target")Weekly plan</a>
-            <a href="/trends" aria-current="@Current(AppSection.Trends)">@Icons.Get("trend")Trends</a>
-            <a href="/report" aria-current="@Current(AppSection.Report)">@Icons.Get("check")Reports</a>
-            <a href="/coach" aria-current="@Current(AppSection.AiCoach)">@Icons.Get("sparkle")AI coach</a>
-            <a href="/breathe" aria-current="@Current(AppSection.Breathe)">@Icons.Get("wind")Breathe</a>
-            <span class="nav-h">More</span>
-            <a href="/journal@(dateQuery)" aria-current="@Current(AppSection.Journal)">@Icons.Get("journal")Journal</a>
-            <a href="/settings" aria-current="@Current(AppSection.Settings)">@Icons.Get("settings")Settings</a>
-            <a href="/about">@Icons.Get("info")About Kardia</a>
-        </nav>
-        <div class="device">
-            <div class="row">
-                <span class="ico">@Icons.Get("watch")</span>
-                <div>
-                    <b>Apple Watch</b>
-                    @if (lastSync is { } synced)
-                    {
-                        <small><span class="live-dot"></span>Synced @Fmt.Ago(synced)</small>
-                    }
-                    else
-                    {
-                        <small><span class="live-dot off"></span><a href="/settings#apple-watch">Connect it</a></small>
-                    }
-                </div>
-            </div>
-            <form method="post" action="/sign-out">
-                @Html.AntiForgeryToken()
-                <button class="btn ghost small" type="submit">@Icons.Get("logout")Sign out @Model.UserName</button>
-            </form>
-        </div>
-    </aside>
-
-    <div class="main">
-        <div class="glow-top" aria-hidden="true"></div>
-        <header class="phone-top">
-            <a class="brand" href="/">@Icons.Logo(28)Kardia</a>
-            <div class="acts">
-                <a class="icon-btn" href="/calendar" aria-label="Recovery calendar" aria-current="@Current(AppSection.Calendar)">@Icons.Get("calendar")</a>
-                <a class="avatar" href="/settings" aria-label="Settings (@Model.UserName)">@Model.Initials</a>
-            </div>
+            else
+            {
+                <a class="round" href="/@(query)" data-back aria-label="Back">@Icons.Get("left")</a>
+                <span class="hello"></span>
+            }
+            <button type="button" class="round flip" data-theme-flip aria-label="Switch light and dark">@Icons.Get("sun", "i-sun")@Icons.Get("moon", "i-moon")</button>
+            <a class="round me" href="/more" data-menu-open aria-label="Menu and settings (@Model.UserName)">@Model.Initials</a>
         </header>
-        <main class="page">
+        @if (dayPage is not null)
+        {
+            <partial name="_WeekStrip" model="dayPage" />
+            <partial name="_Stage" model="dayPage" />
+        }
+        <main class="page" data-page>
             @if (Model.Unavailable is { } problem)
             {
                 IgnoreBody();   // Razor refuses a layout that drops its body without saying so
-                <section class="card empty">
+                <section class="card empty" data-down>
                     <span class="ico-chip str">@Icons.Get("server")</span>
                     <h2>Kardia's engine isn't answering</h2>
                     <p>@problem</p>
@@ -89,13 +62,20 @@
         </main>
     </div>
 
-    <nav class="tabbar" aria-label="Kardia">
-        @foreach (var (s, href, icon, name) in tabs.Take(4))
+    <nav class="tabbar" aria-label="Kardia" data-slot="tabbar" style="--ix:@Math.Max(0, current)" @(current < 0 ? "data-none" : "")>
+        <span class="blob" aria-hidden="true"></span>
+        @foreach (var (s, href, icon, name) in tabs)
         {
-            <a href="@(href)@dateQuery" aria-current="@Current(s)">@Icons.Get(icon)@name</a>
+            <a class="t-@icon" href="@(href)@query" data-scene="@icon" aria-current="@(s == Model.Section ? "page" : null)">@Icons.Get(icon)@name</a>
         }
-        <a href="/more" aria-current="@(inMore ? "page" : null)">@Icons.Get("grid")More</a>
     </nav>
+
+    <div class="menu" data-menu hidden>
+        <div class="menu-back" data-menu-close></div>
+        <div class="menu-sheet" role="dialog" aria-modal="true" aria-label="Menu">
+            <partial name="_Menu" model="Model" />
+        </div>
+    </div>
 </div>
 @section Head {
     @await RenderSectionAsync("Head", required: false)

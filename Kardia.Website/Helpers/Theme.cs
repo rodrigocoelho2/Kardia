@@ -14,9 +14,10 @@ public static class Theme
 
     /// <summary>The appearance of this request.</summary>
     /// <param name="context">The request.</param>
+    /// <param name="unset">What to use before anyone chose on this browser.</param>
     /// <returns>system, dark or light.</returns>
-    public static string Of(HttpContext context) =>
-        context.Request.Cookies.TryGetValue(CookieName, out var value) && Choices.Contains(value) ? value : "dark";
+    public static string Of(HttpContext context, string unset = "dark") =>
+        context.Request.Cookies.TryGetValue(CookieName, out var value) && Choices.Contains(value) ? value : unset;
 
     /// <summary>Saves the appearance for this browser (one year).</summary>
     /// <param name="context">The request.</param>

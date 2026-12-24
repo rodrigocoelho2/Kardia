@@ -19,7 +19,7 @@
     var sleeps = Model.Summaries.Where(static s => s.AsleepMinutes is not null).Select(static s => s.AsleepMinutes!.Value).ToList();
 }
 
-<header class="head tight rise">
+<header class="head">
     <div>
         <div class="eyebrow">Recovery calendar · @scored.Count days scored</div>
         <h1>@month.ToString("MMMM yyyy", inv)</h1>
@@ -41,7 +41,7 @@
 </header>
 
 <div class="row">
-    <section class="card w2 rise" style="--d:1">
+    <section class="card w2 rise">
         <div class="cal" role="grid" aria-label="Recovery each day of @month.ToString("MMMM yyyy", inv)">
             @foreach (var name in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" })
             {
@@ -73,15 +73,15 @@
                 </a>
             }
         </div>
-        <div class="legend" style="margin-top:10px">
+        <div class="legend">
             <span><i class="swatch zbg-High"></i>67–100%</span>
             <span><i class="swatch zbg-Medium"></i>34–66%</span>
             <span><i class="swatch zbg-Low"></i>0–33%</span>
-            <span><i class="swatch" style="background:var(--str);height:3px;width:14px"></i>Strain</span>
+            <span><i class="swatch" style="background:var(--text);height:4px;width:16px"></i>Strain</span>
         </div>
     </section>
 
-    <section class="card rise" style="--d:2">
+    <section class="card rise">
         <div class="card-head">
             <h2>The month</h2>
             <span class="side-note">@(isCurrent ? "so far" : Fmt.Range(month, month.AddMonths(1).AddDays(-1)))</span>

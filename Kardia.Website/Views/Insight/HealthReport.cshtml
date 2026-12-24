@@ -5,7 +5,7 @@
     var report = Model.Report;
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">Health Monitor · @Fmt.Range(report.From, report.To) @report.To.Year</div>
         <h1>@(Model.Days == 180 ? "6-month" : "30-day") health report</h1>
@@ -15,11 +15,11 @@
             <a class="seg" href="/health/report?days=30" aria-current="@(Model.Days == 30 ? "page" : null)">30 days</a>
             <a class="seg" href="/health/report?days=180" aria-current="@(Model.Days == 180 ? "page" : null)">6 months</a>
         </nav>
-        <button class="btn rec small" type="button" data-print>@Icons.Get("down")Print or save as PDF</button>
+        <button class="btn rec small" type="button" data-print>Print or save as PDF</button>
     </div>
 </header>
 
-<section class="card report-sheet rise" style="--d:1">
+<section class="card report-sheet rise">
     <div class="tiles t4">
         <div class="tile"><span class="k">Account</span><span class="v" style="font-size:18px">@Model.UserName</span></div>
         <div class="tile"><span class="k">Period</span><span class="v" style="font-size:18px">@report.From.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) – @report.To.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span></div>
@@ -51,12 +51,12 @@
 @foreach (var sign in report.Signs)
 {
     var points = sign.Days.Select(static d => new Charts.SeriesPoint(d.Date, d.Value, d.Low, d.High, Fmt.SignClass(d.Status))).ToList();
-    <section class="card report-sheet rise" style="--d:2">
+    <section class="card report-sheet rise">
         <div class="card-head">
             <h2>@sign.Name</h2>
             <span class="side-note">shaded: your typical range · orange dots: outside it</span>
         </div>
-        @Charts.Series(points, "ser-" + sign.Key, $"{sign.Name} over {Model.Days} days", sign.Decimals, 760, 170, dots: Model.Days <= 30)
+        @Charts.Series(points, "ser-" + sign.Key, $"{sign.Name} over {Model.Days} days", sign.Decimals, dots: Model.Days <= 30)
     </section>
 }
 

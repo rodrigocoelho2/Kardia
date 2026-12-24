@@ -10,7 +10,7 @@
     var setting = Model.Setting;
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">Signed in as @Model.UserName@(Model.IsAdmin ? " · admin" : "")</div>
         <h1>Settings</h1>
@@ -33,7 +33,7 @@
 }
 
 <div class="row">
-    <section class="card rise" id="profile" style="--d:1">
+    <section class="card rise" id="profile">
         <div class="card-head">
             <h2>Profile</h2>
             <span class="side-note">used for strain, sleep need and biological age</span>
@@ -74,7 +74,7 @@
 </div>
 
 <div class="row">
-    <section class="card rise" id="goals" style="--d:2">
+    <section class="card rise" id="goals">
         <div class="card-head">
             <h2>Goals</h2>
             <a class="more" href="/plan">Weekly plan @Icons.Get("right")</a>
@@ -114,7 +114,7 @@
         </form>
     </section>
 
-    <section class="card rise" id="notifications" style="--d:2" data-push>
+    <section class="card rise" id="notifications" data-push>
         <div class="card-head">
             <h2>Notifications</h2>
             <span class="side-note" data-push-summary>on this device: checking…</span>
@@ -163,7 +163,7 @@
     </section>
 </div>
 
-<section class="card rise" id="appearance" style="--d:2">
+<section class="card rise" id="appearance">
     <div class="card-head">
         <h2>Appearance</h2>
         <span class="side-note">saved on this device</span>
@@ -184,7 +184,7 @@
 </section>
 
 <div class="row">
-    <section class="card w2 rise" id="apple-watch" style="--d:2" data-key-panel data-has-key="@(sync.HasKey ? "true" : "false")">
+    <section class="card w2 rise" id="apple-watch" data-key-panel data-has-key="@(sync.HasKey ? "true" : "false")">
         <div class="card-head">
             <h2>Apple Watch</h2>
             @if (sync.LastUsedAt is { } used)
@@ -230,7 +230,7 @@
                 <li><span>Open <b>Automations › New automation</b> and pick <b>REST API</b>. Paste the <b>address</b> above as the URL.</span></li>
                 <li><span>Under <b>Headers</b>, add <b>X-Kardia-Key</b> with your <b>key</b> as the value.</span></li>
                 <li><span>Set <b>Export format: JSON</b>, <b>Export version: 2</b>, data type <b>Health metrics</b> plus <b>Workouts</b>, and <b>Time grouping: Minutes</b> so heart rate comes minute by minute.</span></li>
-                <li><span>Pick the metrics: heart rate, heart rate variability, resting heart rate, respiratory rate, blood oxygen, sleep analysis, sleeping wrist temperature, step count, active and resting energy, VO₂ max, weight.</span></li>
+                <li><span>Pick the metrics: heart rate, heart rate variability, resting heart rate, respiratory rate, blood oxygen, sleep analysis, sleeping wrist temperature, step count, active and resting energy, time in daylight, VO₂ max, weight.</span></li>
                 <li><span>Set <b>Date range: Since last sync</b> and the cadence (every 15–60 minutes). Tap <b>Manual export</b> once with the last 30 days to fill your history.</span></li>
             </ol>
             <ol class="steps" id="guide-shortcut" role="tabpanel" hidden>
@@ -244,7 +244,7 @@
 
     @if (Model.DiscordEnabled)
     {
-        <section class="card rise" id="discord" style="--d:3">
+        <section class="card rise" id="discord">
             <div class="card-head">
                 <h2>Discord</h2>
                 @if (Model.DiscordLinked) { <span class="side-note">linked to @(Model.DiscordName ?? "your Discord account")</span> }
@@ -292,7 +292,7 @@
         </section>
     }
 
-    <section class="card rise" id="account" style="--d:3">
+    <section class="card rise" id="account">
         <div class="card-head">
             <h2>@(Model.HasPassword ? "Password" : "Set a password")</h2>
         </div>
@@ -331,7 +331,7 @@
 
 @if (Model.IsAdmin)
 {
-    <section class="card rise" id="users" style="--d:4">
+    <section class="card rise" id="users">
         <div class="card-head">
             <h2>Accounts</h2>
             <span class="side-note">each account sees only its own data</span>

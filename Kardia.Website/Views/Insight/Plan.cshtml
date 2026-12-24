@@ -13,11 +13,11 @@
         _ => value.ToString("0", inv),
     };
     string Icon(string key) => key switch { "sleep" => "sleep", "bedtime" => "clock", "active" => "heart", _ => "steps" };
-    string Css(string key) => key switch { "sleep" => "slp", "bedtime" => "sky", "active" => "str", _ => "rec" };
+    string Css(string key) => key switch { "sleep" => "slp", "bedtime" => "nrg", "active" => "str", _ => "rec" };
     var differs = plan.Goals.Any(static g => Math.Abs(g.Suggested - g.Target) >= (g.Unit == "steps" ? 500 : g.Unit == "min" ? 10 : 1));
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">Week of @plan.WeekStart.ToString("d MMMM", inv) · @(plan.DaysLeft == 1 ? "last day" : $"{plan.DaysLeft} days left")</div>
         <h1>Weekly plan</h1>
@@ -36,16 +36,16 @@
 <div class="grid-2">
     @foreach (var goal in plan.Goals)
     {
-        <section class="card plan-goal pg-@Css(goal.Key) rise" style="--d:1">
+        <section class="card p-@Css(goal.Key) rise">
             <div class="pg-top">
                 <div class="ring-box" style="--size:86px">
-                    @Charts.Ring(goal.Percent / 100.0, goal.Key switch { "sleep" => "slp", "active" => "str", "bedtime" => "age", _ => "rec" }, thin: true)
-                    <div class="center"><span class="ico-chip @Css(goal.Key)" style="width:36px;height:36px;background:none">@Icons.Get(Icon(goal.Key))</span></div>
+                    @Charts.Ring(goal.Percent, Css(goal.Key))
+                    <div class="center">@Icons.Get(Icon(goal.Key))</div>
                 </div>
                 <div class="grow">
                     <span class="kicker">@goal.Name</span>
                     <div class="pg-val num">@Show(goal, goal.Value)<small> / @Show(goal, goal.Target) @goal.Unit</small></div>
-                    <p class="muted" style="font-size:13px">@goal.Hint</p>
+                    <p class="muted">@goal.Hint</p>
                 </div>
                 @if (goal.Met)
                 {
@@ -68,7 +68,7 @@
 
 <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Plan, null, "How do I hit my weekly plan?")' />
 <div class="row">
-    <section class="card rise" style="--d:2">
+    <section class="card rise">
         <div class="card-head">
             <h2>Targets from your last 4 weeks</h2>
             <span class="side-note">a step above what you've been doing</span>
@@ -96,7 +96,7 @@
         }
     </section>
 
-    <section class="card w2 rise" style="--d:3">
+    <section class="card w2 rise">
         <div class="card-head">
             <h2>Last week</h2>
             <span class="side-note">@Fmt.Range(monday.AddDays(-7), monday.AddDays(-1)) · @plan.LastWeek.Count(static g => g.Met) of @plan.LastWeek.Count met</span>

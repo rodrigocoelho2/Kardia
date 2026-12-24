@@ -2,8 +2,9 @@
 @{
     var antiforgeryToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
     var title = ViewData["Title"] as string;
-    // The app follows Settings › Appearance; the public pages (landing, sign-in) are always dark.
-    var theme = ViewData["Themed"] is true ? Kardia.Website.Helpers.Theme.Of(Context) : "dark";
+    // The app follows Settings › Appearance; the public pages (landing, sign-in) do too, or the device before anyone chose.
+    var theme = Theme.Of(Context, ViewData["Themed"] is true ? "dark" : "system");
+    var scene = ViewData["Scene"] as string ?? "today";
 }
 <!doctype html>
 <html lang="en" data-theme="@(theme == "light" ? "light" : "dark")">
@@ -14,7 +15,7 @@
     <meta name="color-scheme" content="@(theme == "light" ? "light" : theme == "system" ? "dark light" : "dark")" />
     <title>@(string.IsNullOrEmpty(title) || title == "Kardia" ? "Kardia" : $"{title} · Kardia")</title>
     <meta name="description" content="Kardia turns your Apple Watch data into recovery, sleep, strain and biological age. Self-hosted, on your phone and your computer." />
-    <meta name="theme-color" content="@(theme == "light" ? "#F2F3F5" : "#0B0C0F")" data-theme-color />
+    <meta name="theme-color" content="@Sky.Top(scene, theme == "light")" data-theme-color />
     @if (theme == "system")
     {
         @* Follow the device: pick before the first paint, and again when it changes. *@
@@ -25,7 +26,7 @@
                     var light = media.matches;
                     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
                     var meta = document.querySelector("meta[data-theme-color]");
-                    if (meta) meta.setAttribute("content", light ? "#F2F3F5" : "#0B0C0F");
+                    if (meta) meta.setAttribute("content", light ? "@Sky.Top(scene, true)" : "@Sky.Top(scene, false)");
                 };
                 apply();
                 if (media.addEventListener) media.addEventListener("change", apply);
@@ -41,14 +42,13 @@
     <link rel="icon" href="~/img/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
     <link rel="manifest" href="~/manifest.webmanifest" />
-    <link rel="preload" href="~/fonts/manrope-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="~/fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
     @if (ViewData["Themed"] is true)
     {
-        @* Pages are fetched as soon as a finger lands on a link (Chrome, Edge, Android), so they open at once. *@
+        @* The pages that load in full are fetched as soon as a finger lands on a link (Chrome, Edge); motion.js does the others. *@
         <script type="speculationrules">
-            { "prefetch": [ { "where": { "and": [ { "href_matches": "/*" }, { "not": { "href_matches": "/about" } }, { "not": { "selector_matches": "[data-no-prefetch]" } } ] }, "eagerness": "moderate" } ] }
+            { "prefetch": [ { "where": { "or": [ { "href_matches": "/settings*" }, { "href_matches": "/breathe" } ] }, "eagerness": "moderate" } ] }
         </script>
     }
     @await RenderSectionAsync("Head", required: false)

@@ -1,0 +1,55 @@
+@model AppPageModel
+@{
+    var groups = new (string Title, (string Href, string Icon, string Css, string Name, string Text)[] Items)[]
+    {
+        ("Your body",
+        [
+            ("/health", "shield", "rec", "Health Monitor", "Last night against your range"),
+            ("/age", "age", "nrg", "Biological age", "Your body against the calendar"),
+            ("/journal", "journal", "mid", "Journal", "What moves your recovery"),
+            ("/breathe", "wind", "nrg", "Breathe", "One to five slow minutes"),
+        ]),
+        ("Over time",
+        [
+            ("/calendar", "calendar", "rec", "Calendar", "Every day by recovery"),
+            ("/plan", "target", "nrg", "Weekly plan", "This week's four goals"),
+            ("/trends", "trend", "slp", "Trends", "30 days to a year"),
+            ("/report", "check", "str", "Reports", "Your week and month"),
+        ]),
+        ("Kardia",
+        [
+            ("/coach", "sparkle", "slp", "AI coach", "A report on your 30 days"),
+            ("/settings", "settings", "rose", "Settings", "Profile, goals, Apple Watch"),
+            ("/about", "info", "plain", "About Kardia", "How the scores work"),
+        ]),
+    };
+}
+@* Every screen that isn't in the tab bar: the sheet behind the avatar, and the /more page. *@
+<div class="menu-top">
+    <span class="round me">@Model.Initials</span>
+    <div>
+        <b>@Model.UserName</b>
+        @if (Model.LastSyncAt is { } synced)
+        {
+            <small><i class="live-dot"></i>Apple Watch synced @Fmt.Ago(synced)</small>
+        }
+        else if (Model.Section is not (AppSection.More or AppSection.Breathe))
+        {
+            <small><a href="/settings#apple-watch">Apple Watch settings</a></small>
+        }
+    </div>
+    <form method="post" action="/sign-out">
+        @Html.AntiForgeryToken()
+        <button class="btn ghost small" type="submit">@Icons.Get("logout")Sign out</button>
+    </form>
+</div>
+@foreach (var (title, items) in groups)
+{
+    <h2 class="menu-h">@title</h2>
+    <div class="menu-grid">
+        @foreach (var (href, icon, css, name, text) in items)
+        {
+            <a href="@href" class="menu-i"><span class="ico-chip @css">@Icons.Get(icon)</span><span><b>@name</b><small>@text</small></span></a>
+        }
+    </div>
+}

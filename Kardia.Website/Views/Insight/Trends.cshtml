@@ -35,7 +35,7 @@
     };
 }
 
-<header class="head rise">
+<header class="head">
     <div>
         <div class="eyebrow">@(weekly ? "Weekly averages" : "Every day") · @Fmt.Range(Model.Today.AddDays(-(Model.Days - 1)), Model.Today)</div>
         <h1>Trends</h1>
@@ -73,7 +73,7 @@ else
             var window = Math.Max(1, Math.Min(weekly ? 4 : 7, known.Count / 3));
             var change = known.Count >= 2 * window ? known.TakeLast(window).Average() - known.Take(window).Average() : (double?)null;
             var better = change is { } c && Math.Abs(c) > Math.Abs(average) * 0.02 ? (c > 0) == metric.HigherIsBetter : (bool?)null;
-            <section class="card rise" style="--d:2">
+            <section class="card rise">
                 <div class="card-head">
                     <h2>@metric.Name</h2>
                     <span class="side-note">
@@ -84,7 +84,7 @@ else
                         }
                     </span>
                 </div>
-                @Charts.Series(points, metric.Css, $"{metric.Name} over the last {Model.Days} days", metric.Key == "steps" ? 0 : metric.Decimals, 540, 150, floor: metric.Floor, smooth: Model.Days == 90 ? 7 : 0)
+                @Charts.Series(points, metric.Css, $"{metric.Name} over the last {Model.Days} days", metric.Key == "steps" ? 0 : metric.Decimals, floor: metric.Floor, smooth: Model.Days == 90 ? 7 : 0)
             </section>
         }
     </div>

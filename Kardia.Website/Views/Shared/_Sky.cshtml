@@ -1,0 +1,16 @@
+@* The sky behind every screen. It never reloads: app.css paints it from the scene and the theme, and animates between them. *@
+<div class="skybox" aria-hidden="true" data-sky>
+    <div class="stars">
+        @foreach (var (x, y, size, delay) in Sky.Stars)
+        {
+            <i style="left:@x%;top:@y%;width:@(size)px;height:@(size)px;animation-delay:-@(delay)s"></i>
+        }
+    </div>
+    <div class="sun"><i></i></div>
+    <div class="clouds"><i></i><i></i></div>
+    <svg class="hills" viewBox="0 0 390 330" preserveAspectRatio="none">
+        <path data-hill="0.12" d="M0 132 C40 96 78 84 122 108 C160 128 188 82 236 70 C290 58 326 104 390 88 L390 340 L0 340 Z" />
+        <path data-hill="0.05" d="M0 178 C52 146 96 150 148 172 C206 196 250 146 304 138 C344 132 368 148 390 158 L390 340 L0 340 Z" />
+        <path data-hill="-0.06" d="M0 226 C62 192 120 214 180 222 C246 232 300 194 390 204 L390 340 L0 340 Z" />
+    </svg>
+</div>

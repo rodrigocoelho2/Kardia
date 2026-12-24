@@ -1,0 +1,23 @@
+@model Kardia.Website.Model.Days.DayPageModel
+@{
+    var rings = StageModel.Rings(Model);
+}
+@* The same four rings on Today, Recovery, Sleep, Strain and Energy: app.css puts them in place by scene. *@
+<section class="stage" data-slot="stage" data-no-swipe aria-label="Your rings">
+    @foreach (var ring in rings)
+    {
+        <a class="orb o-@ring.Key p-@ring.Palette" href="@ring.Href" data-ring="@ring.Key" draggable="false" aria-label="@ring.Name @ring.Text@(ring.Unit == "%" ? " percent" : "")">
+            <span class="glass"></span>
+            @Charts.Ring(ring.Fraction, ring.Palette, "rg-" + ring.Key)
+            <span class="n @(ring.Text.Length > 3 ? "long" : "")"><span><b data-n="@ring.Text">@ring.Text</b>@if (ring.Unit.Length > 0 && ring.Value is not null) {<i>@ring.Unit</i>}</span><em>@ring.Name</em></span>
+        </a>
+    }
+    @foreach (var ring in rings.Take(3))
+    {
+        <p class="cap c-@ring.Key" aria-hidden="true"><b>@ring.Name</b><span>@ring.Caption</span></p>
+    }
+    @foreach (var ring in rings)
+    {
+        <p class="say s-@ring.Key"><b>@ring.Title</b><span>@ring.Detail</span></p>
+    }
+</section>

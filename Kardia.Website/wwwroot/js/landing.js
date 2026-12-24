@@ -1,4 +1,4 @@
-/* Kardia — landing page motion: the scroll reveal, the tilting phone, the live heart rate and the "move last night"
+/* Kardia — landing page motion: the scroll reveal, the phone that plays the app's screens and the "move last night"
    recovery demo. Every number here is an example; the demo uses a simplified copy of the app's recovery formula. */
 (function () {
   "use strict";
@@ -17,36 +17,27 @@
     root.querySelectorAll(".reveal").forEach(function (el) { seen.observe(el); });
   }
 
-  /* Tilt the phone with the pointer; let it drift on its own when idle. */
-  var art = root.querySelector(".lp-art");
-  var phone = root.querySelector("[data-tilt]");
-  if (art && phone) {
-    var idle = true, t0 = performance.now();
-    var tilt = function (rx, ry) { phone.style.transform = "rotateX(" + rx + "deg) rotateY(" + ry + "deg)"; };
-    art.addEventListener("pointermove", function (e) {
-      if (e.pointerType === "touch") return;
-      idle = false;
-      var r = art.getBoundingClientRect();
-      tilt(-((e.clientY - r.top) / r.height - 0.5) * 12, ((e.clientX - r.left) / r.width - 0.5) * 16);
-    });
-    art.addEventListener("pointerleave", function () { idle = true; t0 = performance.now(); });
-    if (still) tilt(2, -6);
-    else (function drift(now) {
-      if (idle) { var k = (now - t0) / 1000; tilt(Math.sin(k * 0.6) * 4 + 2, Math.cos(k * 0.45) * 8 - 6); }
-      requestAnimationFrame(drift);
-    })(performance.now());
+  /* The phone plays the app's own five screens; tap one of its tabs to take over. */
+  var app = root.querySelector("[data-demo-app]");
+  if (app) {
+    var tabbar = app.querySelector(".tabbar"), tabs = Array.prototype.slice.call(tabbar.querySelectorAll("a")), at = 0, playing = !still, seenNow = true;
+    var open = function (i) {
+      tabbar.setAttribute("data-dir", i < at ? "back" : "on");
+      at = i;
+      tabbar.style.setProperty("--ix", i);
+      tabs.forEach(function (t, n) { if (n === i) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+      app.setAttribute("data-scene", tabs[i].getAttribute("data-scene"));
+    };
+    tabs.forEach(function (tab, i) { tab.addEventListener("click", function (e) { e.preventDefault(); playing = false; open(i); }); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (e) { seenNow = e[0].isIntersecting; }).observe(app);
+    setInterval(function () { if (playing && seenNow && !document.hidden) open((at + 1) % tabs.length); }, 3600);
   }
 
-  /* The floating heart rate breathes around 68. */
-  var bpm = root.querySelector("[data-bpm]");
-  if (bpm && !still) {
-    var value = 68;
-    setInterval(function () {
-      if (document.hidden) return;
-      value = Math.max(62, Math.min(76, value + Math.round((Math.random() - 0.5) * 4)));
-      bpm.textContent = value;
-    }, 1600);
-  }
+  /* The sky moves off as you scroll. */
+  var sky = root.querySelector(":scope > [data-sky]");
+  if (sky && !still) window.addEventListener("scroll", function () {
+    requestAnimationFrame(function () { sky.style.transform = "translate3d(0," + Math.round(-window.scrollY * 0.42) + "px,0)"; sky.style.opacity = Math.max(0, 1 - window.scrollY / 760).toFixed(3); });
+  }, { passive: true });
 
   /* Move last night: HRV, resting heart rate and sleep → recovery, zone and strain target. */
   var demo = root.querySelector("[data-demo]");
@@ -54,13 +45,12 @@
     var input = function (name) { return demo.querySelector('[data-in="' + name + '"]'); };
     var output = function (name) { return demo.querySelector('[data-out="' + name + '"]'); };
     var ring = demo.querySelector("[data-ring] svg");
-    var values = ring ? ring.querySelectorAll(".ring-val") : [];
-    var LENGTH = 565.49;
+    var arc = ring && ring.querySelector(".arc");
     var NEED = 495;
     var WORDS = {
-      High: ["Ready to push", "var(--rec)", "Your body is ready: intervals, a long ride or a heavy session will pay off."],
-      Medium: ["Steady day", "var(--mid)", "A normal day: train, but keep the hardest work for a green day."],
-      Low: ["Take it easy", "var(--low)", "Keep it light: walk, stretch, sleep early. Hard training today costs more than it gives."]
+      High: ["Ready to push", "var(--rec)", "Your body is ready: intervals, a long ride or a heavy session will pay off.", "rec"],
+      Medium: ["Steady day", "var(--mid)", "A normal day: train, but keep the hardest work for a green day.", "mid"],
+      Low: ["Take it easy", "var(--low)", "Keep it light: walk, stretch, sleep early. Hard training today costs more than it gives.", "low"]
     };
 
     var duration = function (minutes) { return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"; };
@@ -92,9 +82,7 @@
       output("advice").textContent = WORDS[zone][2];
       output("target").textContent = (centre - 1).toFixed(1) + "–" + (centre + 1).toFixed(1);
 
-      var length = score / 100 * LENGTH;
-      values.forEach(function (circle) { circle.setAttribute("stroke-dasharray", length.toFixed(1) + " " + LENGTH); });
-      if (ring) ring.style.setProperty("--ring", WORDS[zone][1]);
+      if (arc) { arc.style.setProperty("--off", 100 - score); ring.setAttribute("class", "ring p-" + WORDS[zone][3]); }
     };
 
     demo.addEventListener("input", paint);

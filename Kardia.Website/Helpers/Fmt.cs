@@ -273,6 +273,25 @@ public static class Fmt
         _ => "Low",
     };
 
+    /// <summary>The day's stress in a few words ("A calm day, 50m of medium").</summary>
+    /// <param name="stress">The day's stress.</param>
+    /// <returns>The words.</returns>
+    public static string StressDay(StressDTO stress) => !stress.Ready || stress.Average is not { } average ? "Not enough heart rate yet"
+        : (average >= 2 ? "A tense day" : average >= 1 ? "A busy day" : "A calm day")
+          + (stress.HighMinutes > 0 ? $", {Duration(stress.HighMinutes)} of high" : stress.MediumMinutes > 0 ? $", {Duration(stress.MediumMinutes)} of medium" : string.Empty);
+
+    /// <summary>A Health Monitor sign in one word, for the gauges.</summary>
+    /// <param name="key">The sign key.</param>
+    /// <returns>The word.</returns>
+    public static string SignShort(string key) => key switch
+    {
+        "hrv" => "HRV",
+        "resting" => "Resting",
+        "respiratory" => "Breathing",
+        "oxygen" => "Oxygen",
+        _ => "Temp",
+    };
+
     /// <summary>The CSS class of a stress level.</summary>
     /// <param name="level">0–3.</param>
     /// <returns>st-low, st-mid or st-high.</returns>

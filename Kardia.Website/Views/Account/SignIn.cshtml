@@ -7,11 +7,12 @@
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 }
 
-<div class="au">
+<div class="au app" data-stage="on">
+    <partial name="_Sky" />
     <partial name="_AccountSide" model="Model" />
 
     <main class="au-main">
-        <form class="au-form" method="post" action="/sign-in" autocomplete="on">
+        <form class="au-form card rise" method="post" action="/sign-in" autocomplete="on">
             @Html.AntiForgeryToken()
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
 
@@ -27,7 +28,7 @@
                 <div class="au-demo">
                     @Icons.Get("sparkle")
                     <span>Demo mode: sign in as <b>@demoUser</b> / <b>@Model.DemoPassword</b>.</span>
-                    <button type="button" class="btn rec small" data-demo-fill data-user="@demoUser" data-pass="@Model.DemoPassword">Try it</button>
+                    <button type="button" class="btn small" data-demo-fill data-user="@demoUser" data-pass="@Model.DemoPassword">Try it</button>
                 </div>
             }
 
@@ -53,12 +54,12 @@
                 <span>Keep me signed in on this device <small>(@Model.RememberDays days)</small></span>
             </label>
 
-            <button class="btn-l brand" type="submit">Sign in @Icons.Get("arrow")</button>
+            <button class="btn big" type="submit">Sign in</button>
 
             @if (Model.DiscordEnabled)
             {
                 <div class="au-or" aria-hidden="true"><span>or</span></div>
-                <a class="btn-l discord" href="/sign-in/discord?returnUrl=@Uri.EscapeDataString(Model.ReturnUrl)"><span class="discord-mark" aria-hidden="true"></span>Sign in with Discord</a>
+                <a class="btn big discord" href="/sign-in/discord?returnUrl=@Uri.EscapeDataString(Model.ReturnUrl)"><span class="discord-mark" aria-hidden="true"></span>Sign in with Discord</a>
             }
 
             @if (Model.CanCreateAccount)

@@ -8,11 +8,12 @@
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 }
 
-<div class="au">
+<div class="au app" data-stage="on">
+    <partial name="_Sky" />
     <partial name="_AccountSide" model="Model" />
 
     <main class="au-main">
-        <form class="au-form" method="post" action="/create-account/discord" autocomplete="off">
+        <form class="au-form card rise" method="post" action="/create-account/discord" autocomplete="off">
             @Html.AntiForgeryToken()
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
 
@@ -31,7 +32,7 @@
                 </span>
             </label>
 
-            <button class="btn-l discord" type="submit"><span class="discord-mark" aria-hidden="true"></span>Create account with Discord</button>
+            <button class="btn big discord" type="submit"><span class="discord-mark" aria-hidden="true"></span>Create account with Discord</button>
 
             <p class="au-fine">Already have an account here? <a href="/sign-in">Sign in with your password</a>, then link Discord in Settings to keep your data.</p>
         </form>

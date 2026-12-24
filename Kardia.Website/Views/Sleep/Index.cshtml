@@ -6,20 +6,30 @@
     var sleep = day.Sleep;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var tip = day.Coach.FirstOrDefault(static t => t.Area == CoachArea.Sleep);
-    var stages = new[]
-    {
-        (Name: "Awake", Minutes: sleep.AwakeMinutes, Colour: "var(--awake)", Note: "Short wake-ups are normal"),
-        (Name: "REM", Minutes: sleep.RemMinutes, Colour: "var(--rem)", Note: "Memory and mood"),
-        (Name: "Light", Minutes: sleep.CoreMinutes, Colour: "var(--slp)", Note: "Most of the night"),
-        (Name: "Deep", Minutes: sleep.DeepMinutes, Colour: "var(--slp-2)", Note: "Physical repair"),
-    };
+    var stages = new (string Name, int Minutes, string Css)[] { ("Deep", sleep.DeepMinutes, "deep"), ("Light", sleep.CoreMinutes, "core"), ("REM", sleep.RemMinutes, "rem"), ("Awake", sleep.AwakeMinutes, "awake") };
     var stageTotal = Math.Max(1, stages.Sum(static s => s.Minutes));
+    var needs = new (string Name, int Minutes, string Css)[] { ("Base", sleep.NeedBaseMinutes, "slp"), ("Hard day before", sleep.NeedStrainMinutes, "str"), ("Catching up", sleep.NeedDebtMinutes, "mid") }.Where(static n => n.Minutes > 0).ToList();
     var week = day.Recent.TakeLast(7).ToList();
-    var weekMax = Math.Max(sleep.NeedMinutes, week.Select(static w => w.AsleepMinutes ?? 0).DefaultIfEmpty(0).Max()) * 1.1;
+    var asleep = week.Where(static w => w.AsleepMinutes is not null).Select(static w => w.AsleepMinutes!.Value).ToList();
+    var scores = week.Where(static w => w.SleepPerformance is not null).Select(static w => w.SleepPerformance!.Value).ToList();
+
+    // Seven nights on one clock: every bar starts when you went to bed, in minutes from noon.
+    double Clocked(DateTime at) => (at.TimeOfDay.TotalMinutes + 720) % 1440;
+    var nights = week.Select(n => (Day: n, From: n.BedStart is { } bed ? Clocked(bed) : (double?)null, Minutes: n.AsleepMinutes ?? 0)).ToList();
+    var first = nights.Where(static n => n.From is not null).Select(static n => n.From!.Value).DefaultIfEmpty(600).Min() - 15;
+    var last = nights.Where(static n => n.From is not null).Select(static n => n.From!.Value + n.Minutes).DefaultIfEmpty(1200).Max() + 15;
+
+    // Tonight's three goals: less sleep means a later bedtime for the same wake-up.
+    int Goal(int percent) => (int)(Math.Round(sleep.TonightNeedMinutes * percent / 100.0 / 5) * 5);
+    var goals = new[] { (Percent: 100, Name: "Peak"), (Percent: 85, Name: "Perform"), (Percent: 70, Name: "Get by") };
+    var chosen = Math.Max(0, Array.FindIndex(goals, g => g.Percent == sleep.GoalPercent));
+
+    var light = week.Select(static d => d.DaylightMinutes).ToList();
+    var lightKnown = light.Where(static m => m is not null).Select(static m => m!.Value).ToList();
+    var lightMax = Math.Max(60, lightKnown.DefaultIfEmpty(0).Max());
 }
 
-<partial name="_PageHead" model="Model" />
-<partial name="_WeekStrip" model="Model" />
+<h1 class="sr">Sleep</h1>
 
 @if (!day.HasData || !sleep.HasNight)
 {
@@ -27,170 +37,102 @@
 }
 else
 {
-    <div class="row">
-        <section class="card hero tint-slp rise" style="--d:1">
-            <div class="stars" aria-hidden="true">
-                @for (var i = 0; i < 18; i++)
+    <div class="sheet flow">
+        <section class="card rise">
+            <div class="card-head"><h2>Your night</h2><span>@(sleep.Cycles > 0 ? $"{sleep.Cycles} sleep cycles" : $"{Fmt.Clock(sleep.BedStart)} to {Fmt.Clock(sleep.BedEnd)}")</span></div>
+            @Charts.Night(sleep)
+            <div class="stages">
+                @foreach (var (name, minutes, css) in stages)
                 {
-                    <i style="left:@((i * 37 % 100).ToString(inv))%;top:@((i * 23 % 60 + 4).ToString(inv))%;animation-delay:@((i % 5) * 0.7)s"></i>
+                    <div><span><i class="key st-@css"></i>@name<em>@((minutes * 100 / stageTotal).ToString(inv))%</em></span><b>@Fmt.Duration(minutes)</b></div>
                 }
             </div>
-            <div class="ring-box">
-                @Charts.Ring((sleep.Performance ?? 0) / 100.0, "slp")
-                <div class="center">
-                    <span class="big num">@(sleep.Performance?.ToString() ?? "—")<small>%</small></span>
-                    <span class="lbl">Sleep</span>
+            <div class="facts"><span><b>@(sleep.Efficiency?.ToString(inv) ?? "–")%</b>efficiency</span><span><b>@Fmt.Duration(sleep.InBedMinutes)</b>in bed</span><span><b>@Fmt.One(sleep.RespiratoryRate)</b>breaths a minute</span></div>
+        </section>
+
+        @if (sleep.Bedtime is { } bedtime)
+        {
+            <section class="card rise tonight" id="tonight">
+                <div class="tonight-top">
+                    <div><h2>@(Model.IsToday ? "Tonight, in bed by" : "That night, in bed by")</h2><span><span data-goal-sleep>@Fmt.Duration(Goal(sleep.GoalPercent))</span>@(sleep.WakeAt is { } wake ? $", up at {Fmt.Clock(wake)}" : "")</span></div>
+                    <b data-goal-bed>@Fmt.Clock(bedtime)</b>
                 </div>
-            </div>
-            <h2 style="font-size:22px">@Fmt.Duration(sleep.AsleepMinutes) <span class="muted" style="font-weight:500">of @Fmt.Duration(sleep.NeedMinutes) needed</span></h2>
-            <p class="lead">@Fmt.Clock(sleep.BedStart) → @Fmt.Clock(sleep.BedEnd) · @sleep.Cycles sleep cycles · @Fmt.Duration(sleep.InBedMinutes) in bed</p>
-            <div class="tiles t3" style="align-self:stretch">
-                <div class="tile center"><span class="k">Efficiency</span><span class="v">@(sleep.Efficiency?.ToString() ?? "—")<small>%</small></span></div>
-                <div class="tile center"><span class="k">Consistency</span><span class="v">@(sleep.Consistency?.ToString() ?? "—")<small>%</small></span></div>
-                <div class="tile center"><span class="k">Breathing</span><span class="v">@Fmt.One(sleep.RespiratoryRate)<small> rpm</small></span></div>
-            </div>
-        </section>
-
-        <section class="card w2 tint-slp rise" style="--d:2">
-            <div class="card-head">
-                <h2>Stages</h2>
-                <span class="side-note">@Fmt.Clock(sleep.BedStart) → @Fmt.Clock(sleep.BedEnd)</span>
-            </div>
-            <div class="chart-wide">@Charts.Hypnogram(sleep, 640)</div>
-            <div class="chart-narrow">@Charts.Hypnogram(sleep)</div>
-            <div class="stagebar" aria-hidden="true">
-                @foreach (var stage in stages.Where(static s => s.Minutes > 0))
+                @if (Model.IsToday)
                 {
-                    <i style="flex:@stage.Minutes;background:@stage.Colour"></i>
-                }
-            </div>
-            <div class="tiles t4">
-                @foreach (var stage in stages)
-                {
-                    <div class="tile">
-                        <span class="k"><span><i class="swatch" style="background:@stage.Colour"></i> @stage.Name</span><span class="dim">@((stage.Minutes * 100 / stageTotal).ToString(inv))%</span></span>
-                        <span class="v">@Fmt.Duration(stage.Minutes)</span>
-                        <small class="dim" style="font-size:11px">@stage.Note</small>
-                    </div>
-                }
-            </div>
-        </section>
-    </div>
-
-    <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Sleep, Model.IsToday ? null : Model.Date, "Explain my sleep")' />
-    <div class="row">
-        <section class="card rise" style="--d:3" id="tonight">
-            <div class="card-head">
-                <h2>Tonight</h2>
-                @if (sleep.WakeAt is { } wake)
-                {
-                    <span class="side-note">to wake at @Fmt.Clock(wake)</span>
-                }
-            </div>
-            <div>
-                <span class="kicker">Be in bed by</span>
-                <div class="bedtime" style="color:var(--slp-3)">@Fmt.Clock(sleep.Bedtime)</div>
-            </div>
-            <div class="need">
-                <div><span>Baseline need</span><span>@Fmt.Duration(sleep.NeedBaseMinutes)</span></div>
-                <div><span>+ today's strain</span><span>@Fmt.Duration(sleep.TonightStrainMinutes)</span></div>
-                <div><span>+ sleep debt</span><span>@Fmt.Duration(sleep.TonightDebtMinutes)</span></div>
-                <div class="total"><span>You need</span><span>@Fmt.Duration(sleep.TonightNeedMinutes)</span></div>
-                @if (sleep.GoalPercent < 100)
-                {
-                    <div class="total"><span>@Fmt.GoalName(sleep.GoalPercent) · @sleep.GoalPercent%</span><span>@Fmt.Duration(sleep.TonightGoalMinutes)</span></div>
-                }
-            </div>
-            @if (Model.IsToday)
-            {
-                <form method="post" action="/settings/sleep-goal" class="form" data-autosubmit>
-                    @Html.AntiForgeryToken()
-                    <span class="kicker">Sleep goal</span>
-                    <div class="choices" style="grid-template-columns:repeat(3, minmax(0, 1fr))">
-                        @foreach (var (percent, name) in new[] { (100, "Peak"), (85, "Perform"), (70, "Get by") })
+                    <form method="post" action="/settings/sleep-goal" class="seg3" data-goal-form style="--i:@chosen" aria-label="Sleep goal">
+                        @Html.AntiForgeryToken()
+                        <span class="thumb" aria-hidden="true"></span>
+                        @foreach (var (percent, name) in goals)
                         {
-                            <label class="choice">
-                                <input type="radio" name="sleepGoalPercent" value="@percent" checked="@(sleep.GoalPercent == percent)" />
-                                <b>@name</b><small>@percent% · @Fmt.Duration((int)(Math.Round(sleep.TonightNeedMinutes * percent / 100.0 / 5) * 5))</small>
+                            <label data-bed="@Fmt.Clock(bedtime.AddMinutes(sleep.TonightGoalMinutes - Goal(percent)))" data-sleep="@Fmt.Duration(Goal(percent))">
+                                <input type="radio" name="sleepGoalPercent" value="@percent" checked="@(sleep.GoalPercent == percent)" /><span>@name</span>
                             </label>
                         }
-                    </div>
-                    <noscript><button class="btn ghost small" type="submit">Set goal</button></noscript>
-                </form>
-            }
+                        <noscript><button class="btn ghost small" type="submit">Set</button></noscript>
+                    </form>
+                }
+                <p>You need @Fmt.Duration(sleep.TonightNeedMinutes): @Fmt.Duration(sleep.NeedBaseMinutes) as always@(sleep.TonightStrainMinutes > 0 ? $", {Fmt.Duration(sleep.TonightStrainMinutes)} for today's strain" : "")@(sleep.TonightDebtMinutes > 0 ? $", {Fmt.Duration(sleep.TonightDebtMinutes)} to catch up" : "").</p>
+            </section>
+        }
+
+        <section class="card rise">
+            <div class="card-head"><h2>What you needed</h2><span>@Fmt.Duration(sleep.NeedMinutes) in all</span></div>
+            <div class="split" aria-hidden="true">
+                @foreach (var (name, minutes, css) in needs)
+                {
+                    <i class="f-@css" style="flex-grow:@minutes"></i>
+                }
+            </div>
+            <div class="keys">
+                @foreach (var (name, minutes, css) in needs)
+                {
+                    <span><i class="key f-@css"></i>@name @Fmt.Duration(minutes)</span>
+                }
+            </div>
             @if (tip is not null)
             {
-                <p class="muted" style="font-size:13px;line-height:1.5">@tip.Text</p>
+                <p>@tip.Text</p>
             }
         </section>
 
-        <section class="card w2 rise" style="--d:4">
-            <div class="card-head">
-                <h2>Last 7 nights</h2>
-                <div class="legend">
-                    <span><i class="swatch" style="background:var(--slp)"></i>Asleep</span>
-                    <span class="dim">need @Fmt.Duration(sleep.NeedMinutes)</span>
-                </div>
-            </div>
-            <div class="week-bars slp">
-                @for (var i = 0; i < week.Count; i++)
+        <section class="card rise">
+            <div class="card-head"><h2>Seven nights</h2><span>@(sleep.Consistency is { } same ? $"{same}% consistent" : "")</span></div>
+            <div class="nights">
+                @for (var i = 0; i < nights.Count; i++)
                 {
-                    var night = week[i];
-                    var height = (night.AsleepMinutes ?? 0) / weekMax * 82;
-                    <div class="col @(night.Date == Model.Date ? "on" : "")">
-                        <span class="num" style="color:var(--text-2)">@(night.AsleepMinutes is { } a ? $"{a / 60}:{a % 60:00}" : "—")</span>
-                        <div class="b" style="height:@(height.ToString("0.0", inv))%;--i:@i"></div>
-                        <span>@(night.Date == Model.Today ? "Today" : Fmt.Weekday(night.Date))</span>
+                    var (item, from, minutes) = nights[i];
+                    <div class="@(item.Date == Model.Date ? "on" : "")">
+                        <span>@Fmt.Weekday(item.Date)</span>
+                        <span class="lane">
+                            @if (from is { } start && minutes > 0)
+                            {
+                                <i style="left:@(((start - first) / (last - first) * 100).ToString("0.0", inv))%;width:@((minutes / (last - first) * 100).ToString("0.0", inv))%;--i:@i"><b>@Fmt.Duration(minutes)</b></i>
+                            }
+                        </span>
                     </div>
                 }
             </div>
-            <div class="tiles t3">
-                @{
-                    var asleep = week.Where(static w => w.AsleepMinutes is not null).Select(static w => w.AsleepMinutes!.Value).ToList();
-                    var perf = week.Where(static w => w.SleepPerformance is not null).Select(static w => w.SleepPerformance!.Value).ToList();
-                }
-                <div class="tile"><span class="k">Average asleep</span><span class="v">@Fmt.Duration(asleep.Count > 0 ? (int)asleep.Average() : null)</span></div>
-                <div class="tile"><span class="k">Average score</span><span class="v">@(perf.Count > 0 ? perf.Average().ToString("0") : "—")<small>%</small></span></div>
-                <div class="tile"><span class="k">Sleep debt</span><span class="v" style="color:@(sleep.DebtMinutes > 60 ? "var(--mid)" : "var(--text)")">@Fmt.Duration(sleep.DebtMinutes)</span></div>
-            </div>
+            <div class="facts"><span><b>@Fmt.Duration(asleep.Count > 0 ? (int)asleep.Average() : null)</b>average</span><span><b>@(scores.Count > 0 ? scores.Average().ToString("0", inv) : "–")%</b>of the need</span><span><b>@Fmt.Duration(sleep.DebtMinutes)</b>short last night</span></div>
         </section>
-    </div>
 
-    var light = day.Recent.TakeLast(7).ToList();
-    var lightToday = day.Recent.LastOrDefault()?.DaylightMinutes;
-    var lightKnown = light.Where(static d => d.DaylightMinutes is not null).Select(static d => d.DaylightMinutes!.Value).ToList();
-    var lightMax = Math.Max(60, lightKnown.DefaultIfEmpty(0).Max()) * 1.1;
-    <section class="card rise" style="--d:5" id="daylight">
-        <div class="card-head">
-            <h2>@Icons.Get("sun", "dl-ico")Time in daylight</h2>
-            <span class="side-note">aim for 30 min, ideally in the morning</span>
-        </div>
-        @if (lightKnown.Count == 0)
-        {
-            <p class="muted" style="font-size:14px">Your Apple Watch measures the minutes you spend in daylight (watchOS 10 or later). Add <b>Time in Daylight</b> to the metrics Health Auto Export sends and it shows up here. Morning light sets your body clock, so you fall asleep earlier and more easily.</p>
-        }
-        else
-        {
-            <div class="row" style="margin:0">
-                <div class="tiles t3 w2" style="align-self:center">
-                    <div class="tile"><span class="k">@(Model.IsToday ? "Today" : "This day")</span><span class="v">@(lightToday?.ToString("0", inv) ?? "—")<small> min</small></span></div>
-                    <div class="tile"><span class="k">7-day average</span><span class="v">@lightKnown.Average().ToString("0", inv)<small> min</small></span></div>
-                    <div class="tile"><span class="k">Days over 30 min</span><span class="v">@lightKnown.Count(static m => m >= 30)<small>/@lightKnown.Count</small></span></div>
-                </div>
-                <div class="week-bars dl">
-                    <span class="avg" style="bottom:calc(@((30 / lightMax * 82).ToString("0.0", inv))% + 24px)" title="30 minutes"></span>
-                    @for (var i = 0; i < light.Count; i++)
+        <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Sleep, Model.IsToday ? null : Model.Date, "Explain my sleep")' />
+
+        <section class="card rise" id="daylight">
+            <div class="card-head"><h2>Daylight</h2><span>aim for 30 min a day</span></div>
+            @if (lightKnown.Count == 0)
+            {
+                <p class="muted">Your Apple Watch measures the minutes you spend in daylight (watchOS 10 or later). Add <b>Time in Daylight</b> to the metrics Health Auto Export sends and it shows up here.</p>
+            }
+            else
+            {
+                <div class="cols f-mid" style="--goal:@((30 / lightMax * 100).ToString("0", inv))%">
+                    @for (var i = 0; i < week.Count; i++)
                     {
-                        var item = light[i];
-                        <div class="col @(item.Date == Model.Date ? "on" : "")">
-                            <span class="num" style="color:var(--text-2)">@(item.DaylightMinutes?.ToString("0", inv) ?? "—")</span>
-                            <div class="b" style="height:@(((item.DaylightMinutes ?? 0) / lightMax * 82).ToString("0.0", inv))%;--i:@i"></div>
-                            <span>@(item.Date == Model.Today ? "Today" : Fmt.Weekday(item.Date))</span>
-                        </div>
+                        <span class="@(week[i].Date == Model.Date ? "on" : "")" style="--i:@i"><b>@(light[i]?.ToString("0", inv) ?? "–")</b><span><i style="height:@(Math.Max(2, (light[i] ?? 0) / lightMax * 100).ToString("0", inv))%"></i></span><small>@Fmt.Weekday(week[i].Date)</small></span>
                     }
                 </div>
-            </div>
-            <p class="muted small-note">Daylight in the first hours after waking moves your body clock earlier: you get sleepy at a sensible time and wake up more easily. Even a cloudy day outside is many times brighter than indoors.</p>
-        }
-    </section>
+                <p class="muted">Light in the first hours after waking sets your body clock, so you fall asleep earlier and more easily. A cloudy day outside still beats any lamp.</p>
+            }
+        </section>
+    </div>
 }

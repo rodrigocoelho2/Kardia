@@ -3,42 +3,29 @@
     Layout = "_App";
     ViewData["Title"] = "Today";
     var day = Model.Day;
-    var rec = day.Recovery;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
     var sleep = day.Sleep;
     var strain = day.Strain;
-    var recent = day.Recent;
+    var energy = day.Energy;
+    var stress = day.Stress;
     var lead = day.Coach.FirstOrDefault();
-    var flagged = day.Health.Signs.Where(static s => s.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside).ToList();
+    var more = day.Coach.Skip(1).ToList();
+    var signs = day.Health.Signs;
+    var outside = signs.Count(static s => s.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside);
     var dateLink = Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date);
+    var recent = day.Recent.TakeLast(7).ToList();
+    var ai = Model.AiCoach is { Enabled: true };
+    // The four numbers of the day, each with its last seven days (calories come without a history).
+    var tiles = new (string Name, string Icon, string Css, double? Value, string Unit, List<double?> Days)[]
+    {
+        ("Steps", "steps", "rec", strain.Steps, "", recent.Select(static d => d.Steps).ToList()),
+        ("Calories", "strain", "str", strain.TotalKcal, "kcal", []),
+        ("Zone 2 and up", "heart", "rose", strain.ZoneMinutes.Skip(1).Sum(), "min", recent.Select(static d => d.Strain is null ? null : (double?)d.ActiveMinutes).ToList()),
+        ("Daylight", "sun", "mid", day.Recent.LastOrDefault()?.DaylightMinutes, "min", recent.Select(static d => d.DaylightMinutes).ToList()),
+    };
 }
 
-<header class="head tight rise">
-    <div>
-        <div class="eyebrow">@Fmt.LongDate(Model.Date)@if (day.LastSyncAt is { } syncedAt) {<span class="on-phone sync-dot" title="Apple Watch synced @Fmt.Ago(syncedAt)" aria-label="Apple Watch synced @Fmt.Ago(syncedAt)"></span>}</div>
-        <h1>@if (Model.IsToday) {<span class="on-desk">@Model.Greeting, @Model.UserName</span><span class="on-phone">Today</span>} else {@Fmt.LongDate(Model.Date)}</h1>
-    </div>
-    <div class="head-acts">
-        @if (day.LastSyncAt is { } synced)
-        {
-            <span class="chip sync on-desk"><span class="live-dot"></span>Apple Watch · synced @Fmt.Ago(synced)</span>
-        }
-        else
-        {
-            <a class="chip warn on-desk" href="/settings#apple-watch">@Icons.Get("watch")Connect your Apple Watch</a>
-        }
-        @if (flagged.Count >= 2)
-        {
-            <a class="chip warn on-desk" href="/health@(dateLink)">@Icons.Get("shield")Health Monitor · @flagged.Count signs outside your range</a>
-        }
-        <partial name="_DateNav" model="Model" />
-    </div>
-</header>
-
-@* On the phone there's no room next to the title: the alert gets its own row (an unconnected Watch has its card below). *@
-@if (flagged.Count >= 2)
-{
-    <a class="chip warn on-phone rise" style="align-self:flex-start" href="/health@(dateLink)">@Icons.Get("shield")Health Monitor · @flagged.Count signs outside your range</a>
-}
+<h1 class="sr">Today</h1>
 
 @if (!day.HasData)
 {
@@ -46,352 +33,151 @@
 }
 else
 {
-    <partial name="_WeekStrip" model="Model" />
-    <div class="row">
-        <section class="card w2 hero-rings rise" style="--d:1" aria-label="Recovery, sleep and strain">
-            <a class="cell" href="/recovery@(Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date))" style="--amb: rgba(91,227,166,0.2)">
-                <div class="ambient" aria-hidden="true"></div>
-                <div class="ring-box">
-                    @Charts.Ring((rec.Score ?? 0) / 100.0, Fmt.ZonePalette(rec.Zone))
-                    <div class="center"><span class="big num">@(rec.Score?.ToString() ?? "—")<small>%</small></span></div>
-                </div>
-                <div class="t">
-                    <span class="kicker">Recovery</span>
-                    <span class="sub z-@rec.Zone">@Fmt.ZoneHeadline(rec.Zone)</span>
-                </div>
-            </a>
-            <a class="cell c-slp" href="/sleep@(Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date))">
-                <div class="ring-box">
-                    @Charts.Ring((sleep.Performance ?? 0) / 100.0, "slp")
-                    <div class="center"><span class="big num">@(sleep.Performance?.ToString() ?? "—")<small>%</small></span></div>
-                </div>
-                <div class="t">
-                    <span class="kicker">Sleep</span>
-                    <span class="sub" style="color:var(--slp-3)">@Fmt.Duration(sleep.HasNight ? sleep.AsleepMinutes : null) <span class="dim" style="font-weight:500">of @Fmt.Duration(sleep.NeedMinutes)</span></span>
-                </div>
-            </a>
-            <a class="cell c-str" href="/strain@(Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date))">
-                <div class="ring-box">
-                    @Charts.Ring((strain.Score ?? 0) / 21, "str", (strain.TargetLow / 21, strain.TargetHigh / 21))
-                    <div class="center"><span class="big num">@Fmt.One(strain.Score)</span></div>
-                </div>
-                <div class="t">
-                    <span class="kicker">Strain</span>
-                    <span class="sub" style="color:var(--str-3)">Target @Fmt.One(strain.TargetLow)–@Fmt.One(strain.TargetHigh)</span>
-                </div>
-            </a>
-        </section>
-        <a class="card energy-card rise" style="--d:2" href="/stress@(dateLink)#energy">
-            <div class="card-head">
-                <span class="ttl-ico"><span class="ico-chip nrg">@Icons.Get("energy")</span><h2>Energy</h2></span>
-                <span class="side-note">woke up with @(day.Energy.Start?.ToString() ?? "—")</span>
-            </div>
-            <div class="en-big"><b class="num">@(day.Energy.Now?.ToString() ?? "—")</b><span>/ 100 @(Model.IsToday ? "left" : "left at night")</span></div>
-            <div class="en-bar"><i style="width:@(Math.Clamp(day.Energy.Now ?? 0, 0, 100))%"></i></div>
-            <div class="en-drain">
-                <div><span class="k"><i style="background:var(--str)"></i>Moving</span><b class="num">−@day.Energy.ActivityDrain</b></div>
-                <div><span class="k"><i style="background:var(--mid)"></i>Stress</span><b class="num">−@day.Energy.StressDrain</b></div>
-                <div><span class="k"><i style="background:var(--dim)"></i>Awake</span><b class="num">−@day.Energy.BaseDrain</b></div>
-            </div>
-        </a>
-    </div>
-    <div class="row">
-        <section class="card w2 rise" style="--d:3">
-            <div class="card-head">
-                <span class="ttl-ico"><span class="ico-chip mid">@Icons.Get("stress")</span><h2>Stress</h2></span>
-                <a class="more" href="/stress@(dateLink)">@(day.Stress.Ready ? $"{Fmt.StressWord(day.Stress.Average).ToLowerInvariant()} day · average {day.Stress.Average:0.0}" : "Stress monitor") @Icons.Get("right")</a>
-            </div>
-            @if (day.Stress.Blocks.Count > 0)
+    @if (outside >= 2)
+    {
+        <a class="nudge rise" href="/health@(dateLink)">@Icons.Get("shield")<span><b>@outside signs outside your range</b> last night. See the Health Monitor</span>@Icons.Get("right")</a>
+    }
+    <div class="sheet">
+        <section class="card rise lead-card" @(ai ? "data-ai-card" : "") data-topic="@AiCoachTopic.Overview" data-date="@(Model.IsToday ? "" : Fmt.Iso(Model.Date))" data-ask="Explain my day" aria-live="polite">
+            <h2>@(lead?.Title ?? Fmt.ZoneHeadline(day.Recovery.Zone))</h2>
+            <p>@(lead?.Text ?? "The coach needs a night and a morning of data to say something useful.")</p>
+            @if (more.Count > 0)
             {
-                @Charts.Stress(Model.Date, day.Stress.Blocks, "Stress through the day", 640)
-                <div class="legend">
-                    <span><i class="swatch st-low"></i>Low @Fmt.Duration(day.Stress.LowMinutes)</span>
-                    <span><i class="swatch st-mid"></i>Medium @Fmt.Duration(day.Stress.MediumMinutes)</span>
-                    <span><i class="swatch st-high"></i>High @Fmt.Duration(day.Stress.HighMinutes)</span>
-                    <span><i class="swatch st-active"></i>Moving</span>
-                </div>
+                <details>
+                    <summary>@(more.Count == 1 ? "One more tip" : $"{more.Count} more tips")@Icons.Get("down")</summary>
+                    <ul class="tips">
+                        @foreach (var tip in more)
+                        {
+                            <li class="@tip.Tone"><span><b>@tip.Title.</b> @tip.Text</span></li>
+                        }
+                    </ul>
+                </details>
+            }
+            @if (ai)
+            {
+                <partial name="_AiBody" />
+                <button class="btn ai" type="button" data-ai-go>@Icons.Get("sparkle")<span data-label>Explain my day</span></button>
+            }
+        </section>
+
+        <a class="card rise energy-card" href="/energy@(dateLink)" aria-label="Energy @(energy.Now?.ToString(inv) ?? "not counting yet") of 100" style="--level:@(100 - Math.Max(6, energy.Now ?? 0) * 0.92)%">
+            <span class="water" aria-hidden="true">
+                <svg class="w2" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 22 C100 2 200 2 300 22 S500 42 600 22 S800 2 900 22 S1100 42 1200 22 V40 H0 Z" /></svg>
+                <svg class="w1" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20 C100 40 200 40 300 20 S500 0 600 20 S800 40 900 20 S1100 0 1200 20 V41 H0 Z" /></svg>
+                <i></i>
+            </span>
+            <span class="card-head"><h2>Energy</h2><span>@(energy.Start is { } woke ? $"Woke up with {woke}" : "Starts from your recovery")</span></span>
+            <span class="huge"><b data-n="@(energy.Now?.ToString(inv) ?? "–")">@(energy.Now?.ToString(inv) ?? "–")</b>of 100@(Model.IsToday ? "" : ", at night")</span>
+        </a>
+
+        <a class="card rise" href="/energy@(dateLink)#stress">
+            <span class="card-head tall"><span><h2>Stress</h2><small>@Fmt.StressDay(stress)</small></span><b class="side-n">@(stress.Average?.ToString("0.0", inv) ?? "–")</b></span>
+            @if (stress.Blocks.Count > 0)
+            {
+                @Charts.Stress(Model.Date, stress.Blocks, "Stress through the day")
             }
             else
             {
-                <p class="muted small-note">@Fmt.StressWhy(day.Stress)</p>
+                <p class="muted">@Fmt.StressWhy(stress)</p>
             }
-        </section>
-        <div class="tile-grid rise" style="--d:3">
-            <div class="card day-tile"><span class="k">@Icons.Get("steps")Steps</span><b class="num">@Fmt.Whole(strain.Steps)</b><small>today</small></div>
-            <div class="card day-tile"><span class="k">@Icons.Get("kcal")Calories</span><b class="num">@Fmt.Whole(strain.TotalKcal)</b><small>kcal · @Fmt.Whole(strain.ActiveKcal) active</small></div>
-            <div class="card day-tile"><span class="k">@Icons.Get("heart")Zone 2+</span><b class="num">@strain.ZoneMinutes.Skip(1).Sum()</b><small>min today</small></div>
-            <div class="card day-tile"><span class="k">@Icons.Get("sleep")Bedtime</span><b class="num">@Fmt.Clock(sleep.Bedtime)</b><small>tonight</small></div>
-        </div>
+        </a>
 
-    </div>
-
-    <div class="row">
-        <section class="card rise" style="--d:3">
-            <div class="card-head">
-                <h2>Health Monitor</h2>
-                <a class="more" href="/health@(dateLink)">@(day.Health.Ready ? $"{day.Health.InRange} of {day.Health.Judged} in range" : "Learning") @Icons.Get("right")</a>
-            </div>
-            <div class="hm-dots" style="justify-content:flex-start;margin:0">
-                @foreach (var sign in day.Health.Signs)
-                {
-                    <span class="hm-dot @Fmt.SignClass(sign.Status)" title="@sign.Name: @Fmt.SignWords(sign)" style="width:44px;height:44px;border-radius:15px">@Icons.Get(Fmt.SignIcon(sign.Key))</span>
-                }
-            </div>
-            <p class="muted" style="font-size:14px">
-                @if (!day.Health.Ready)
-                {
-                    @:A week of nights teaches Kardia your typical range for HRV, resting heart rate, breathing, blood oxygen and wrist temperature.
-                }
-                else if (flagged.Count == 0)
-                {
-                    @:Last night's HRV, resting heart rate, breathing, blood oxygen and wrist temperature all sit in your usual range.
-                }
-                else
-                {
-                    @(string.Join(" · ", flagged.Select(static f => $"{f.Name} {Fmt.SignWords(f).ToLowerInvariant()}")))
-                }
-            </p>
-        </section>
-
-        @if (Model.Plan is { } plan)
-        {
-            <section class="card w2 rise" style="--d:3">
-                <div class="card-head">
-                    <h2>This week</h2>
-                    <a class="more" href="/plan">@plan.GoalsMet of @plan.Goals.Count goals · @(plan.DaysLeft == 1 ? "last day" : $"{plan.DaysLeft} days left") @Icons.Get("right")</a>
-                </div>
-                <div class="plan-mini">
-                    @foreach (var goal in plan.Goals)
-                    {
-                        var colour = goal.Key switch { "sleep" => "var(--slp)", "bedtime" => "var(--sky)", "active" => "var(--str)", _ => "var(--rec)" };
-                        <div class="tile">
-                            <span class="k">@goal.Name @if (goal.Met) { <span class="d good-t">done</span> }</span>
-                            <span class="v">@(goal.Unit == "steps" ? Fmt.Whole(goal.Value) : goal.Value.ToString("0"))<small> / @(goal.Unit == "steps" ? Fmt.Whole(goal.Target) : goal.Target.ToString("0")) @goal.Unit</small></span>
-                            <div class="meter" style="--fill:@colour"><i style="width:@goal.Percent%"></i></div>
-                        </div>
-                    }
-                </div>
-            </section>
-        }
-    </div>
-
-    <div class="row coach-row">
-        @if (Model.AiCoach is { Enabled: true })
-        {
-            @* With an AI provider set up, the AI coach takes the coach's place (it writes only when you tap Ask AI). *@
-            <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Overview, Model.IsToday ? null : Model.Date, "A short read on your day", Visible: true)' />
-        }
-        else
-        {
-            <section class="card coach rise" style="--d:4">
-                <div class="coach-head">
-                    <span class="coach-ico">@Icons.Get("sparkle")</span>
-                    <span class="kicker" style="color:var(--slp-text)">Coach</span>
-                </div>
-                @if (lead is not null)
-                {
-                    <p class="coach-lead">@lead.Title</p>
-                    <ul class="tips">
-                        @foreach (var tip in day.Coach)
-                        {
-                            <li class="@tip.Tone">@tip.Text</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="muted">The coach needs a night and a morning of data to say something useful.</p>
-                }
-                <div class="head-acts" style="margin-top:auto">
-                    <a class="btn ghost small" href="/journal">@Icons.Get("journal")Log in the journal</a>
-                </div>
-            </section>
-        }
-    </div>
-
-    <div class="row">
-        <section class="card w2 rise" style="--d:3">
-            <div class="card-head">
-                <h2>Recovery vs strain · 14 days</h2>
-                <div class="legend">
-                    <span><i class="swatch" style="background:var(--rec)"></i>High</span>
-                    <span><i class="swatch" style="background:var(--mid)"></i>Medium</span>
-                    <span><i class="swatch" style="background:var(--low)"></i>Low</span>
-                    <span><i class="swatch" style="background:var(--str);height:3px;width:14px"></i>Strain</span>
-                </div>
-            </div>
-            <div class="scroll-x">
-                <div class="bars14">
-                    <div class="plot">
-                        <span class="gl" style="bottom:66%"></span><span class="gl" style="bottom:33%"></span>
-                        @for (var i = 0; i < recent.Count; i++)
-                        {
-                            var item = recent[i];
-                            var height = Math.Max(2, (item.Recovery ?? 0) * 0.83);
-                            <div class="col"><div class="bar zbg-@item.Zone @(i == recent.Count - 1 && Model.IsToday ? "today" : "")" style="height:@(height.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%;--i:@i" title="@Fmt.ShortDate(item.Date): recovery @(item.Recovery?.ToString() ?? "—")%, strain @Fmt.One(item.Strain)"></div></div>
-                        }
-                        @Charts.StrainLine(recent.Select(static r => r.Strain).ToList())
-                    </div>
-                    <div class="labels">
-                        @for (var i = 0; i < recent.Count; i++)
-                        {
-                            if (i == recent.Count - 1 && Model.IsToday) { <b>Today</b> } else { <span>@recent[i].Date.Day</span> }
-                        }
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="card rise" style="--d:4">
-            <div class="card-head">
-                <h2>Heart rate</h2>
-                @if ((Model.IsToday ? strain.CurrentBpm : strain.AvgBpm) is { } headBpm)
-                {
-                    <span class="side-note">@(Model.IsToday ? "now" : "average") <b class="num" style="color:var(--text)">@headBpm</b> bpm</span>
-                }
-            </div>
-            @if (day.HeartRates.Count == 0)
+        <div class="tile-grid">
+            @foreach (var (name, icon, css, value, unit, days) in tiles)
             {
-                <p class="muted small-note">No heart rate yet for this day. It shows up after the next sync from your iPhone.</p>
-            }
-            @Charts.DayHeart(Model.Date, day.HeartRates, sleep.BedEnd?.Date == Model.Date.ToDateTime(TimeOnly.MinValue) ? sleep.BedEnd : null, strain.Workouts, Model.IsToday ? Clock.Now : null, $"Heart rate through the day, between {strain.MinBpm} and {strain.MaxBpm} bpm")
-            <div class="hr-stats">
-                <div class="tile"><span class="k">Lowest</span><span class="v">@(strain.MinBpm?.ToString() ?? "—")</span></div>
-                <div class="tile"><span class="k">Average</span><span class="v">@(strain.AvgBpm?.ToString() ?? "—")</span></div>
-                <div class="tile"><span class="k">Highest</span><span class="v" style="color:var(--str-3)">@(strain.MaxBpm?.ToString() ?? "—")</span></div>
-            </div>
-        </section>
-    </div>
-
-    <div class="row">
-        <section class="card w3 tint-slp rise" style="--d:5">
-            <div class="card-head">
-                <h2>Last night</h2>
-                <a class="more" href="/sleep@(Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date))" style="color:var(--slp-text)">@Fmt.Clock(sleep.BedStart) → @Fmt.Clock(sleep.BedEnd) @Icons.Get("right")</a>
-            </div>
-            @if (sleep.Segments.Count > 0)
-            {
-                @Charts.Hypnogram(sleep)
-            }
-            <div class="tiles t4">
-                <div class="tile"><span class="k"><span><i class="swatch" style="background:var(--awake)"></i> Awake</span></span><span class="v">@Fmt.Duration(sleep.AwakeMinutes)</span></div>
-                <div class="tile"><span class="k"><span><i class="swatch" style="background:var(--rem)"></i> REM</span></span><span class="v">@Fmt.Duration(sleep.RemMinutes)</span></div>
-                <div class="tile"><span class="k"><span><i class="swatch" style="background:var(--slp)"></i> Light</span></span><span class="v">@Fmt.Duration(sleep.CoreMinutes)</span></div>
-                <div class="tile"><span class="k"><span><i class="swatch" style="background:var(--slp-2)"></i> Deep</span></span><span class="v">@Fmt.Duration(sleep.DeepMinutes)</span></div>
-            </div>
-        </section>
-
-        <section class="card w2 rise" style="--d:6">
-            <div class="card-head">
-                <h2>Vitals</h2>
-                <span class="side-note">vs. your 30-day normal</span>
-            </div>
-            <div class="tiles">
-                @{
-                    var hrvChange = rec.Hrv is { } h && rec.HrvBaseline > 0 ? (h - rec.HrvBaseline) / rec.HrvBaseline * 100 : 0;
-                    var restChange = rec.RestingHeartRate is { } r ? r - rec.RestingBaseline : 0;
-                }
-                <div class="tile">
-                    <span class="k">HRV <span class="d @(hrvChange >= 0 ? "good-t" : "warn-t")">@Fmt.Signed(hrvChange, "%")</span></span>
-                    <span class="v">@(rec.Hrv?.ToString("0") ?? "—")<small> ms</small></span>
-                    @Charts.Sparkline(recent.Select(static x => x.Hrv), "s-rec")
-                </div>
-                <div class="tile">
-                    <span class="k">Resting HR <span class="d @(restChange <= 0 ? "good-t" : "warn-t")">@Fmt.Signed(restChange)</span></span>
-                    <span class="v">@(rec.RestingHeartRate?.ToString("0") ?? "—")<small> bpm</small></span>
-                    @Charts.Sparkline(recent.Select(static x => x.RestingHeartRate), "s-rose")
-                </div>
-                <div class="tile">
-                    <span class="k">Respiration <span class="d dim">@(rec.RespiratoryRate is { } rr && Math.Abs(rr - rec.RespiratoryBaseline) >= 0.5 ? Fmt.Signed(rr - rec.RespiratoryBaseline, "", 1) : "steady")</span></span>
-                    <span class="v">@Fmt.One(rec.RespiratoryRate)<small> rpm</small></span>
-                </div>
-                <div class="tile">
-                    <span class="k">@(rec.WristTemperatureChange is not null ? "Wrist temp." : "Blood oxygen") <span class="d dim">@(rec.WristTemperatureChange is { } t && Math.Abs(t) >= 0.3 ? "off normal" : "steady")</span></span>
-                    @if (rec.WristTemperatureChange is { } temperature)
+                var most = Math.Max(1, days.Max() ?? 0);
+                <section class="card rise mini p-@css">
+                    <span class="k"><span class="ico-chip solid">@Icons.Get(icon)</span>@name</span>
+                    <span class="v"><b data-n="@(value is { } v ? Math.Round(v).ToString(inv) : "–")">@Fmt.Whole(value)</b>@unit</span>
+                    @if (days.Count > 1)
                     {
-                        <span class="v">@Fmt.Signed(temperature, "", 1)<small> °C</small></span>
+                        <span class="bars7" aria-hidden="true">
+                            @for (var i = 0; i < days.Count; i++)
+                            {
+                                <i class="@(i == days.Count - 1 ? "on" : "")" style="height:@(Math.Max(10, (days[i] ?? 0) / most * 100).ToString("0", inv))%;--i:@i"></i>
+                            }
+                        </span>
                     }
                     else
                     {
-                        <span class="v">@(rec.BloodOxygen?.ToString("0") ?? "—")<small> %</small></span>
+                        <span class="foot">@Fmt.Whole(strain.ActiveKcal) from moving</span>
                     }
-                </div>
-            </div>
-        </section>
-    </div>
+                </section>
+            }
+        </div>
 
-    <div class="row">
-        <section class="card w3 rise" style="--d:7">
-            <div class="card-head">
-                <h2>Strain target</h2>
-                <span class="num" style="color:var(--str);font-weight:600">@Fmt.One(strain.TargetLow) – @Fmt.One(strain.TargetHigh)</span>
-            </div>
-            <div class="target">
-                @{
-                    var inv = System.Globalization.CultureInfo.InvariantCulture;
-                    var fill = Math.Clamp((strain.Score ?? 0) / 21 * 100, 0, 100);
-                    var bandLeft = strain.TargetLow / 21 * 100;
-                    var bandWidth = (strain.TargetHigh - strain.TargetLow) / 21 * 100;
+        <a class="card rise" href="/health@(dateLink)">
+            <span class="card-head"><h2>Health Monitor</h2><span class="@(outside > 0 ? "warn-t" : "good-t")"><b>@(day.Health.Ready ? $"{day.Health.InRange} of {day.Health.Judged} in range" : "Learning your ranges")</b></span></span>
+            <span class="gauges">
+                @foreach (var sign in signs)
+                {
+                    var spread = Math.Max(sign.High - sign.Low, sign.Key == "temperature" ? 0.4 : 1);
+                    var at = sign.Value is { } v ? Math.Clamp((v - sign.Low + spread * 0.64) / (spread * 2.28), 0.03, 0.97) : (double?)null;
+                    <span>
+                        <b>@(sign.Key == "temperature" && sign.Value is { } t ? Fmt.Signed(t, "", 1) : Fmt.Number(sign.Value, sign.Decimals))</b>
+                        <span class="gauge @Fmt.SignClass(sign.Status)" title="@sign.Name: @Fmt.SignWords(sign)">@if (at is { } place) { <i style="--at:@((3 + place * 70).ToString("0", inv))px"></i> }</span>
+                        <small>@Fmt.SignShort(sign.Key)</small>
+                    </span>
                 }
-                <div class="track">
-                    <div class="fill" style="width:@(fill.ToString("0.0", inv))%"></div>
-                    <div class="band" style="left:@(bandLeft.ToString("0.0", inv))%;width:@(bandWidth.ToString("0.0", inv))%"></div>
-                </div>
-                <div class="meta">
-                    <span>Now <b class="num" style="color:var(--text)">@(strain.Score is null ? "—" : Fmt.One(strain.Score))</b></span>
-                    <span>@(strain.Score is null ? "Waiting for heart rate" : strain.Score is { } s && s < strain.TargetLow ? $"{Fmt.One(strain.TargetLow - s)} to go" : strain.Score is { } s2 && s2 > strain.TargetHigh ? "Past today's target" : "In your target")</span>
-                </div>
-            </div>
-            @foreach (var workout in strain.Workouts)
-            {
-                <div class="list-row">
-                    <span class="ico-chip str">@Icons.Get(Fmt.WorkoutIcon(workout.Kind))</span>
-                    <div class="grow">
-                        <span class="top"><span>@Fmt.WorkoutName(workout.Kind)</span></span>
-                        <small>@Fmt.Clock(workout.StartedAt) · @workout.Minutes min@(workout.DistanceKm is { } km ? $" · {km:0.0} km" : "")@(workout.AvgBpm is { } avg ? $" · {avg} bpm" : "")</small>
-                    </div>
-                    <span class="pill @(workout == strain.Workouts.MaxBy(static w => w.Strain ?? 0) ? "str" : "soft-str")">@Fmt.One(workout.Strain)</span>
-                </div>
-            }
-        </section>
+            </span>
+        </a>
 
-        <section class="card w2 tint-age rise" style="--d:8">
-            <div class="card-head">
-                <h2>Biological age</h2>
-                <a class="more" href="/age" style="color:var(--sky)">Details @Icons.Get("right")</a>
-            </div>
-            @if (Model.Age is { Ready: true } age)
-            {
-                <div class="teaser">
-                    <span class="age-num">@Fmt.One(age.BiologicalAge)</span>
-                    <div>
-                        <b style="font-family:var(--font-display);font-size:16px">@(age.Difference <= 0 ? $"{Fmt.One(-age.Difference)} years younger" : $"{Fmt.One(age.Difference)} years older")</b>
-                        <p class="muted" style="font-size:13px">than your @((int)(age.ChronologicalAge ?? 0)) on the calendar@(age.Pace is { } pace ? $" · ageing at {pace:0.0}×" : "")</p>
-                    </div>
-                </div>
-            }
-            else if (Model.Age is { HasBirthDate: false })
-            {
-                <p class="muted">Add your date of birth to see how old your body is compared with the calendar.</p>
-                <a class="btn ghost small" href="/settings#profile">Add date of birth</a>
-            }
-            else
-            {
-                <p class="muted">Biological age needs @(Model.Age?.DaysNeeded ?? 14) days of data (@(Model.Age?.DaysWithData ?? 0) so far).</p>
-            }
-            @if (Model.Journal is { } journal)
-            {
-                <div class="card-head" style="margin-top:6px">
-                    <h2 style="font-size:15px">Journal · @(Model.IsToday ? "today" : Fmt.ShortDate(Model.Date))</h2>
-                    <a class="more" href="/journal@(Model.IsToday ? "" : "?date=" + Fmt.Iso(Model.Date))">All @Icons.Get("right")</a>
-                </div>
+        @if (Model.IsToday && sleep.Bedtime is not null)
+        {
+            <a class="card rise night-card" href="/sleep#tonight">
+                <span class="night" aria-hidden="true">
+                    @foreach (var (x, y, size, delay) in Sky.Stars.Take(22)) { <i style="left:@x%;top:@y%;width:@(size)px;height:@(size)px;animation-delay:-@(delay)s"></i> }
+                    <span class="crescent"></span>
+                    <svg viewBox="0 0 390 70" preserveAspectRatio="none"><path d="M0 34 C60 6 120 18 180 32 C250 48 310 10 390 22 V70 H0 Z" opacity=".7" fill="#2A2869" /><path d="M0 52 C80 26 160 44 230 50 C300 56 350 34 390 40 V70 H0 Z" fill="#1B1A4C" /></svg>
+                </span>
+                <span class="night-t"><span>In bed tonight by</span><b>@Fmt.Clock(sleep.Bedtime)</b><span>@Fmt.Duration(sleep.TonightGoalMinutes > 0 ? sleep.TonightGoalMinutes : sleep.TonightNeedMinutes) of sleep@(sleep.WakeAt is { } wake ? $", up at {Fmt.Clock(wake)}" : "")</span></span>
+            </a>
+        }
+
+        @if (Model.Journal is { } journal)
+        {
+            <section class="card rise">
+                <div class="card-head"><h2>Journal</h2><a class="more" href="/journal@(dateLink)">All of it @Icons.Get("right")</a></div>
+                <p class="muted">@(Model.IsToday ? "Tap what happened today. It explains tomorrow's recovery." : "What happened that day.")</p>
                 <div class="chips-wrap" data-journal data-date="@Fmt.Iso(Model.Date)">
                     @foreach (var tag in journal.Tags.Take(6))
                     {
                         <button type="button" class="tag" data-tag="@tag.Tag" aria-pressed="@(tag.On ? "true" : "false")">@tag.Name</button>
                     }
                 </div>
+            </section>
+        }
+
+        @if (Model.Plan is { Goals.Count: > 0 } plan)
+        {
+            <a class="card rise" href="/plan">
+                <span class="card-head"><h2>This week</h2><span>@plan.GoalsMet of @plan.Goals.Count goals met</span></span>
+                @foreach (var goal in plan.Goals)
+                {
+                    var css = goal.Key switch { "sleep" => "slp", "bedtime" => "nrg", "active" => "str", _ => "rec" };
+                    <span class="goal p-@css">
+                        <span><b>@goal.Name</b><small>@(goal.Unit == "steps" ? Fmt.Whole(goal.Value) : goal.Value.ToString("0", inv)) of @(goal.Unit == "steps" ? Fmt.Whole(goal.Target) : goal.Target.ToString("0", inv)) @goal.Unit</small></span>
+                        <span class="meter"><i style="width:@goal.Percent%"></i></span>
+                    </span>
+                }
+            </a>
+        }
+
+        <a class="card rise age-card" href="@(Model.Age is { HasBirthDate: false } ? "/settings#profile" : "/age")">
+            <span class="card-head"><h2>Biological age</h2>@Icons.Get("right", "dim")</span>
+            @if (Model.Age is { Ready: true } age)
+            {
+                <span class="huge"><b data-n="@age.BiologicalAge?.ToString("0.0", inv)">@Fmt.One(age.BiologicalAge)</b>years</span>
+                <p class="muted">@(age.Difference <= 0 ? $"{Fmt.One(-age.Difference)} years younger" : $"{Fmt.One(age.Difference)} years older") than your @((int)(age.ChronologicalAge ?? 0)) on the calendar@(age.Pace is { } pace ? $", ageing at {pace.ToString("0.0", inv)}×" : "")</p>
             }
-        </section>
+            else if (Model.Age is { HasBirthDate: false })
+            {
+                <p class="muted">Add your date of birth to see how old your body is next to the calendar.</p>
+            }
+            else
+            {
+                <p class="muted">It needs @(Model.Age?.DaysNeeded ?? 14) days of data. You have @(Model.Age?.DaysWithData ?? 0) so far.</p>
+            }
+        </a>
     </div>
 }

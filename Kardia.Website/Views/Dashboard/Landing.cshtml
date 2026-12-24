@@ -22,188 +22,133 @@
     }
 
     night.BedEnd = at;
-    var week = new (string Day, int Score)[] { ("Mon", 61), ("Tue", 85), ("Wed", 76), ("Thu", 72), ("Fri", 84), ("Sat", 38), ("Sun", 69) };
-    string Colour(int score) => score >= 67 ? "var(--rec)" : score >= 34 ? "var(--mid)" : "var(--low)";
-    var ticker = new (string Label, string Value, string Note, string Kind)[]
+    // The phone in the hero is the app itself on an example day: the same sky, rings and bar, moved by landing.js.
+    var friday = new DateOnly(2026, 10, 16);
+    var scores = new[] { 46, 87, 55, 59, 66, 43, 84 };
+    var example = new DayPageModel
     {
-        ("Recovery", "84%", "Ready to push", "rec"),
-        ("Sleep", "7h 40m", "92% of what you needed", "slp"),
-        ("Strain", "12.4", "target 14.3–16.3", "str"),
-        ("Biological age", "25.5", "4.9 years younger", "age"),
-        ("HRV", "68 ms", "+13% vs normal", "rec"),
-        ("Bedtime", "23:10", "pays back 35 min", "slp"),
-        ("Zone 2", "38 min", "about 25 more to target", "str"),
-        ("Alcohol", "−21 pts", "next-morning recovery", "age"),
-        ("Stress", "0.6", "low day", "mid"),
-        ("Energy", "62", "left at 6 pm", "sky"),
-        ("Heart-rate recovery", "−27 bpm", "in the first minute", "rec"),
-        ("Daylight", "70 min", "over your 30", "mid"),
+        Date = friday,
+        Today = friday,
+        Section = AppSection.Today,
+        Day = new DayDTO
+        {
+            Date = friday,
+            HasData = true,
+            Recovery = new RecoveryDTO { Score = 84, Zone = RecoveryZone.High, Hrv = 68, HrvBaseline = 60 },
+            Sleep = new SleepDTO { HasNight = true, Performance = 92, AsleepMinutes = 460, NeedMinutes = 495 },
+            Strain = new StrainDTO { Score = 12.4, TargetLow = 14.3, TargetHigh = 16.3 },
+            Energy = new EnergyDTO { Start = 84, Now = 62 },
+        },
+        Week = scores.Select((s, i) => new DaySummaryDTO { Date = friday.AddDays(i - 6), Recovery = s, Zone = s >= 67 ? RecoveryZone.High : s >= 34 ? RecoveryZone.Medium : RecoveryZone.Low }).ToList(),
     };
-    var strip = new (string Day, int Score)[] { ("Sat", 46), ("Sun", 87), ("Mon", 55), ("Tue", 59), ("Wed", 66), ("Thu", 43), ("Fri", 84) };
+    var run = new[] { 92, 118, 131, 138, 141, 139, 146, 152, 149, 158, 163, 157, 149, 151, 160, 166, 171, 164, 150, 132 };
     var stressBars = new[] { 6, 8, 0, 0, 18, 26, 30, 22, 0, 12, 6, 10, 14, 44, 50, 40, 28, 0, 20, 16, 10, 8 };
 }
 @section Head {
     <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 }
 
-<div class="lp">
-    <section class="lp-hero">
-        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="grain" aria-hidden="true"></div>
-        <nav class="lp-nav" aria-label="Kardia">
-            <a class="brand" href="/about">@Icons.Logo(34)Kardia</a>
-            <div class="links"><a href="#how-it-works">How it works</a><a href="#try-it">Try it</a><a href="#features">Features</a><a href="#self-hosted">Self-hosted</a></div>
-            <div class="acts">
-                @if (Model.SignedIn)
-                {
-                    <a class="btn-l brand sm" href="/">Open Kardia @Icons.Get("arrow")</a>
-                }
-                else
-                {
-                    <a class="btn-l ghost sm" href="/sign-in">Sign in</a>
-                    @if (Model.CanCreateAccount)
-                    {
-                        <a class="btn-l brand sm lp-create" href="/create-account">Create account</a>
-                    }
-                }
-            </div>
-        </nav>
-
-        <div class="lp-main">
-            <div class="lp-copy">
-                <span class="lp-eyebrow in-1"><i class="ping"></i>Apple Watch · self-hosted</span>
-                <h1 class="lp-h1 in-2"><span>Wake up</span><span>knowing how</span><span class="grad-text">ready you are.</span></h1>
-                <p class="lp-lede in-3">Kardia turns what your Apple Watch already measures into a morning recovery score, a sleep coach, a daily strain target, stress and energy through the day, and a biological age you can move. No new band, no subscription: it runs on your own server, on your phone and your computer.</p>
-                <div class="lp-cta in-4">
-                    @if (Model.SignedIn)
-                    {
-                        <a class="btn-l brand" href="/">Open today @Icons.Get("arrow")</a>
-                    }
-                    else
-                    {
-                        <a class="btn-l brand" href="@(Model.CanCreateAccount ? "/create-account" : "/sign-in")">@(Model.CanCreateAccount ? "Get started" : "Sign in") @Icons.Get("arrow")</a>
-                        <a class="btn-l ghost" href="#try-it">See how it scores</a>
-                    }
-                </div>
-                <div class="lp-proof in-5">
-                    <span>@Icons.Get("watch")Apple Watch data</span>
-                    <span>@Icons.Get("server")Your server</span>
-                    <span>@Icons.Get("shield")No subscription</span>
-                </div>
-            </div>
-
-            <figure class="lp-art" aria-label="Kardia on a phone, with example scores">
-                <div class="phone" data-tilt aria-hidden="true">
-                    <span class="notch"></span>
-                    <div class="screen">
-                        <div class="p-head">
-                            <div>
-                                <div class="p-date">Friday, 16 October</div>
-                                <div class="p-title">Good morning, Rita</div>
-                            </div>
-                            <span class="p-av">R</span>
-                        </div>
-                        <div class="p-week">
-                            @foreach (var (day, score) in strip)
-                            {
-                                <span class="@(day == "Fri" ? "on" : "")"><small>@day</small><span class="mr">@Charts.MiniRing(score / 100.0, Colour(score))<b>@score</b></span></span>
-                            }
-                        </div>
-                        <div class="p-rings">
-                            <div><div class="ring-box">@Charts.Ring(0.84, "rec")<div class="center"><span class="big num">84<small>%</small></span></div></div><small>Recovery</small></div>
-                            <div><div class="ring-box">@Charts.Ring(0.92, "slp")<div class="center"><span class="big num">92<small>%</small></span></div></div><small>Sleep</small></div>
-                            <div><div class="ring-box">@Charts.Ring(12.4 / 21, "str", (14.3 / 21, 16.3 / 21))<div class="center"><span class="big num">12.4</span></div></div><small>Strain</small></div>
-                        </div>
-                        <div class="p-pair">
-                            <div class="p-tile"><small>Energy</small><b>62 <em>/ 100</em></b><span class="p-bar"><i style="width:62%"></i></span></div>
-                            <div class="p-tile"><small>Stress</small><b>0.6 <em style="color:var(--rec)">Low</em></b>
-                                <span class="p-stress">@foreach (var h in stressBars) { <i style="height:@(Math.Max(3, h))%;background:@(h == 0 ? "var(--line-2)" : h >= 40 ? "var(--low)" : h >= 18 ? "var(--mid)" : "var(--rec)")"></i> }</span>
-                            </div>
-                        </div>
-                        <div class="p-coach"><b>Coach</b>Your HRV is 13% above normal. A good day for intervals: aim for strain 14–16, then be in bed by 23:10.</div>
-                        <div class="p-tab"><i class="on">@Icons.Get("today")</i><i>@Icons.Get("recovery")</i><i>@Icons.Get("sleep")</i><i>@Icons.Get("strain")</i><i>@Icons.Get("grid")</i></div>
-                    </div>
-                </div>
-
-                <div class="float f-age" aria-hidden="true">
-                    <div class="t">@Icons.Get("age")Biological age<em>30 on the calendar</em></div>
-                    <div class="n num" style="margin-top:8px">25.5</div>
-                    <span class="s">4.9 years younger · ageing at 0.6×</span>
-                </div>
-                <div class="float f-sleep" aria-hidden="true">
-                    <div class="t">@Icons.Get("sleep")Last night<em>23:48 → 07:52</em></div>
-                    <b>7h 40m <span class="s" style="font-weight:400">· 5 cycles</span></b>
-                    <div class="bars">
-                        @foreach (var (stage, minutes) in plan)
-                        {
-                            var (height, colour) = stage switch
-                            {
-                                SleepStage.Awake => (100, "var(--awake)"),
-                                SleepStage.Rem => (72, "var(--rem)"),
-                                SleepStage.Core => (46, "var(--slp)"),
-                                _ => (22, "var(--slp-2)"),
-                            };
-                            <i style="height:@height%;background:@colour;flex:@minutes"></i>
-                        }
-                    </div>
-                </div>
-                <div class="float f-hr" aria-hidden="true">
-                    <div class="t">@Icons.Get("heart")Heart rate<em>live</em></div>
-                    <b><span class="num" data-bpm>68</span> bpm</b>
-                    <svg viewBox="0 0 220 44" preserveAspectRatio="none"><path class="ecg" d="M0 26 H40 L48 26 L54 8 L62 40 L70 22 L78 26 H120 L128 26 L134 6 L142 40 L150 22 L158 26 H220" /></svg>
-                </div>
-                <div class="float f-push" aria-hidden="true">
-                    <div class="t">@Icons.Logo(16)Kardia<em>07:58</em></div>
-                    <div class="row"><p><b style="display:inline;font-size:13px">Recovery 84% — ready to push.</b> Last night came up 35 min short; tonight, bed by 23:10.</p></div>
-                </div>
-            </figure>
-        </div>
-    </section>
-
-    <div class="lp-ticker" aria-hidden="true">
-        <div class="track">
-            @for (var copy = 0; copy < 2; copy++)
+<div class="lp app" data-stage="on">
+    <partial name="_Sky" />
+    <div class="lp-in">
+    <nav class="lp-nav" aria-label="Kardia">
+        <a class="brand" href="/about">@Icons.Logo(34)Kardia</a>
+        <div class="links"><a href="#how-it-works">How it works</a><a href="#try-it">Try it</a><a href="#features">Features</a><a href="#self-hosted">Self-hosted</a></div>
+        <div class="acts">
+            @if (Model.SignedIn)
             {
-                foreach (var (label, value, note, kind) in ticker)
+                <a class="btn small" href="/">Open Kardia</a>
+            }
+            else
+            {
+                <a class="btn small pane" href="/sign-in">Sign in</a>
+                @if (Model.CanCreateAccount)
                 {
-                    <span>@label <b>@value</b><em class="@kind">@note</em></span>
+                    <a class="btn small lp-create" href="/create-account">Create account</a>
                 }
             }
         </div>
-    </div>
+    </nav>
+
+    <section class="lp-main">
+        <div class="lp-copy">
+            <h1 class="lp-h1 rise">Wake up knowing how ready you are</h1>
+            <p class="lp-lede rise" style="--d:1">Kardia turns what your Apple Watch already measures into a morning recovery score, a sleep coach, a strain target and a biological age you can move. No new band and no subscription: it runs on your own server.</p>
+            <div class="lp-cta rise" style="--d:2">
+                @if (Model.SignedIn)
+                {
+                    <a class="btn big" href="/">Open today</a>
+                }
+                else
+                {
+                    <a class="btn big" href="@(Model.CanCreateAccount ? "/create-account" : "/sign-in")">@(Model.CanCreateAccount ? "Get started" : "Sign in")</a>
+                    <a class="btn big pane" href="#try-it">See how it scores</a>
+                }
+            </div>
+        </div>
+
+        <figure class="lp-art rise" style="--d:2" aria-label="Kardia on a phone, with example scores">
+            <div class="phone">
+                <div class="screen">
+                    <div class="app demo" data-demo-app data-scene="today" data-stage="on">
+                        <partial name="_Sky" />
+                        <div class="shell">
+                            <div class="bar"><span class="hello"><small>Friday, 16 October</small><b>Good morning</b></span><span class="round me">RI</span></div>
+                            <div inert>
+                                <partial name="_WeekStrip" model="example" />
+                                <partial name="_Stage" model="example" />
+                            </div>
+                            <div class="page">
+                                <div class="card" data-for="today"><h2>Ready to push</h2><p>Your HRV is 13% above normal. A good day for intervals: aim for strain 14 to 16, then be in bed by 23:10.</p></div>
+                                <div class="card" data-for="recovery"><div class="card-head"><h2>What moved it</h2><span>against your normal</span></div>
+                                    <div class="push"><div><b>Heart rate variability</b><span><b>68</b> ms</span></div><span class="lean up" style="--w:36%;--i:0"><i></i></span></div>
+                                    <div class="push"><div><b>Resting heart rate</b><span><b>51</b> bpm</span></div><span class="lean up" style="--w:22%;--i:1"><i></i></span></div>
+                                </div>
+                                <div class="card" data-for="sleep"><div class="card-head"><h2>Your night</h2><span>5 sleep cycles</span></div>@Charts.Night(night)</div>
+                                <div class="card workout" data-for="strain"><div class="card-head tall"><span><h2>Run</h2><span>07:10, 7.2 km in 38 min</span></span><b class="side-n">11.2</b></div>@Charts.Workout(run)</div>
+                                <div class="card energy-card" data-for="energy" style="--level:43%"><span class="water"><svg class="w2" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 22 C100 2 200 2 300 22 S500 42 600 22 S800 2 900 22 S1100 42 1200 22 V40 H0 Z" /></svg><svg class="w1" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 20 C100 40 200 40 300 20 S500 0 600 20 S800 40 900 20 S1100 0 1200 20 V41 H0 Z" /></svg><i></i></span><span class="card-head"><h2>Energy</h2><span>Woke up with 84</span></span><span class="huge"><b>62</b>of 100</span></div>
+                            </div>
+                        </div>
+                        <div class="tabbar" style="--ix:0">
+                            <span class="blob"></span>
+                            @foreach (var (icon, name) in new[] { ("today", "Today"), ("recovery", "Recovery"), ("sleep", "Sleep"), ("strain", "Strain"), ("energy", "Energy") })
+                            {
+                                <a class="t-@icon" href="#" role="button" data-scene="@icon" aria-current="@(icon == "today" ? "page" : null)">@Icons.Get(icon)@name</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </figure>
+    </section>
 
     <section class="lp-sec" id="how-it-works">
         <div class="reveal">
-            <div class="lp-kick">@Icons.Get("sync")How it works</div>
-            <h2 class="lp-h2">Your watch measures. <span class="grad-text">Kardia explains.</span></h2>
+            <h2 class="lp-h2">Your watch measures. Kardia explains.</h2>
             <p class="lp-sub">Your Apple Watch already records heart rate, HRV, sleep stages and workouts into Apple Health. Kardia reads them, compares them with your own normal and tells you what they mean for today.</p>
         </div>
         <div class="lp-steps">
             <div class="lp-step reveal">
-                <span class="n">1</span>
+                <span class="ico-chip nrg">@Icons.Get("watch")</span>
                 <h3>Wear your watch</h3>
                 <p>Day and night, like you already do. Sleep tracking on, nothing else to install on the watch.</p>
-                <div class="art">@Icons.Get("watch")Apple Watch → Apple Health</div>
             </div>
-            <div class="lp-step reveal" style="--i:1;--g:var(--grad-slp);--gc:rgba(142,140,255,0.7)">
-                <span class="n">2</span>
+            <div class="lp-step reveal" style="--i:1">
+                <span class="ico-chip slp">@Icons.Get("sync")</span>
                 <h3>Sync from the iPhone</h3>
                 <p>Health Auto Export (or a Shortcut) sends the data to your Kardia every few minutes with a personal key.</p>
-                <div class="art">@Icons.Get("key")POST /api/sync · X-Kardia-Key</div>
             </div>
-            <div class="lp-step reveal" style="--i:2;--g:var(--grad-str);--gc:rgba(255,138,71,0.6)">
-                <span class="n">3</span>
+            <div class="lp-step reveal" style="--i:2">
+                <span class="ico-chip rec">@Icons.Get("today")</span>
                 <h3>Open today</h3>
                 <p>Recovery, last night's sleep, a strain target and a coach that reads the numbers for you. Phone or computer.</p>
-                <div class="art">@Icons.Get("today")84% · 7h 40m · 12.4</div>
             </div>
         </div>
     </section>
 
     <section class="lp-sec" id="try-it">
         <div class="reveal">
-            <div class="lp-kick">@Icons.Get("recovery")Try it</div>
-            <h2 class="lp-h2">Move last night. <span class="grad-text">Watch the morning change.</span></h2>
+            <h2 class="lp-h2">Move last night. Watch the morning change.</h2>
             <p class="lp-sub">Recovery weighs your heart rate variability, resting heart rate and sleep against your own 30-day normal. Drag the sliders: this is the same formula the app uses, simplified.</p>
         </div>
         <div class="lp-demo reveal" data-demo>
@@ -212,17 +157,17 @@
                     <h3>Last night</h3>
                     <p class="help">Compared with your normal.</p>
                 </div>
-                <label class="slider" style="--c:var(--rec)">
+                <label class="slider" style="--c:var(--rec-1)">
                     <span class="top"><span>Heart rate variability</span><b data-out="hrv">+10%</b></span>
                     <input type="range" min="-40" max="40" step="1" value="10" data-in="hrv" aria-label="Heart rate variability versus normal" />
                     <span class="ticks"><span>−40%</span><span>normal</span><span>+40%</span></span>
                 </label>
-                <label class="slider" style="--c:var(--rose)">
+                <label class="slider" style="--c:var(--rose-1)">
                     <span class="top"><span>Resting heart rate</span><b data-out="rhr">−1 bpm</b></span>
                     <input type="range" min="-6" max="10" step="1" value="-1" data-in="rhr" aria-label="Resting heart rate versus normal" />
                     <span class="ticks"><span>−6</span><span>normal</span><span>+10</span></span>
                 </label>
-                <label class="slider" style="--c:var(--slp)">
+                <label class="slider" style="--c:var(--slp-1)">
                     <span class="top"><span>Sleep</span><b data-out="sleep">7h 40m</b></span>
                     <input type="range" min="240" max="600" step="10" value="460" data-in="sleep" aria-label="Hours of sleep" />
                     <span class="ticks"><span>4h</span><span>need 8h 15m</span><span>10h</span></span>
@@ -231,7 +176,7 @@
             <div class="lp-panel">
                 <div class="demo-out">
                     <div class="ring-box" data-ring>
-                        @Charts.Ring(0.75, "rec")
+                        @Charts.Ring(75, "rec")
                         <div class="center"><span class="big num"><span data-out="score">75</span><small>%</small></span><span class="lbl">Recovery</span></div>
                     </div>
                     <div class="words">
@@ -250,38 +195,37 @@
 
     <section class="lp-sec" id="features">
         <div class="reveal">
-            <div class="lp-kick">@Icons.Get("sparkle")Features</div>
-            <h2 class="lp-h2">Everything your mornings need. <span class="grad-text">Nothing you have to log.</span></h2>
+            <h2 class="lp-h2">Everything your mornings need. Nothing you have to log.</h2>
         </div>
         <div class="lp-bento">
             <div class="lp-tile t-rec reveal">
                 <h3>Recovery, every morning</h3>
                 <p>From 1 to 99%, green, yellow or red, with what moved it: HRV, resting heart rate, breathing, temperature and sleep.</p>
-                <div class="vis week-rings">
-                    @foreach (var (day, score) in week)
+                <div class="vis mornings" aria-hidden="true">
+                    @foreach (var (score, i) in new[] { 61, 85, 76, 72, 84, 38, 69, 74, 46, 87, 55, 59, 66, 84 }.Select((s, i) => (s, i)))
                     {
-                        <div><span class="mr">@Charts.MiniRing(score / 100.0, Colour(score))<span>@score</span></span>@day</div>
+                        <a class="p-@(score >= 67 ? "rec" : score >= 34 ? "mid" : "low") on" style="--i:@i"><small>@score</small><i style="height:@(score)px"></i></a>
                     }
                 </div>
             </div>
             <div class="lp-tile t-slp reveal" style="--i:1">
                 <h3>A sleep coach</h3>
-                <p>Stages, cycles, efficiency and consistency, plus how much you need tonight after today's strain and your sleep debt — and when to be in bed.</p>
-                <div class="vis">@Charts.Hypnogram(night)</div>
+                <p>Stages, cycles, efficiency and consistency, plus how much you need tonight after today's strain and your sleep debt, and when to be in bed.</p>
+                <div class="vis">@Charts.Night(night)</div>
             </div>
             <div class="lp-tile t-str reveal">
                 <h3>Strain, 0 to 21</h3>
                 <p>The load on your heart through the day, with a target that follows your recovery.</p>
-                <div class="vis strain-scale">
-                    <div class="row"><b>18</b><i style="width:66%"></i>all out</div>
-                    <div class="row"><b>14</b><i style="width:51%"></i>hard</div>
-                    <div class="row"><b>10</b><i style="width:36%"></i>moderate</div>
-                    <div class="row"><b>6</b><i style="width:22%"></i>light</div>
+                <div class="vis" aria-hidden="true">
+                    <div class="zone z4"><span>All out</span><span><i style="width:86%;--i:0"></i></span><b>18</b></div>
+                    <div class="zone z3"><span>Hard</span><span><i style="width:67%;--i:1"></i></span><b>14</b></div>
+                    <div class="zone z2"><span>Moderate</span><span><i style="width:48%;--i:2"></i></span><b>10</b></div>
+                    <div class="zone z1"><span>Light</span><span><i style="width:29%;--i:3"></i></span><b>6</b></div>
                 </div>
             </div>
             <div class="lp-tile t-age reveal" style="--i:1">
                 <h3>Your biological age</h3>
-                <p>Cardio fitness, resting heart rate, HRV, sleep, steps and training compared with what's typical for your age — and how fast you're ageing over the last three months.</p>
+                <p>Cardio fitness, resting heart rate, HRV, sleep, steps and training compared with what's typical for your age, and how fast you're ageing over the last three months.</p>
                 <div class="vis age-vis">
                     <div class="n num">25.5<small>vs. 30 on the calendar</small></div>
                     <ul>
@@ -303,8 +247,8 @@
                 <h3>Stress and energy, all day</h3>
                 <p>Stress from 0 to 3 whenever your heart races while you sit still, and an energy bank that starts at your recovery and drains with the day.</p>
                 <div class="vis stress-vis">
-                    <div class="bars" aria-hidden="true">@foreach (var h in stressBars) { <i style="height:@(Math.Max(4, h * 1.6))%;background:@(h == 0 ? "var(--line-2)" : h >= 40 ? "var(--low)" : h >= 18 ? "var(--mid)" : "var(--rec)")"></i> }</div>
-                    <div class="energy"><span><b class="num">62</b> energy left</span><span class="p-bar"><i style="width:62%"></i></span><small>woke up with 84 · −14 moving · −8 stress</small></div>
+                    <div class="bars" aria-hidden="true">@foreach (var h in stressBars) { <i style="height:@(Math.Max(4, h * 1.6))%;background:@(h == 0 ? "var(--track)" : h >= 40 ? "var(--low-1)" : h >= 18 ? "var(--mid-1)" : "var(--nrg-1)")"></i> }</div>
+                    <div class="energy"><span><b class="num">62</b> energy left</span><span class="meter" style="--f1:var(--nrg-1);--f2:var(--nrg-2)"><i style="width:62%"></i></span><small>You woke up with 84</small></div>
                 </div>
             </div>
             <div class="lp-tile t-jou reveal">
@@ -319,7 +263,6 @@
                 <h3>An AI coach, when you ask</h3>
                 <p>Tap Ask AI on any screen and a model reads your numbers: Claude, Gemini or a local one with Ollama. Only numbers are sent, never your name.</p>
                 <div class="vis coach-vis">
-                    <span class="k">@Icons.Get("sparkle")AI coach</span>
                     <b>Recovery is solid; sleep is the lever.</b>
                     <ul><li>Bed by 23:10 three nights this week.</li><li>Keep Saturday's long run in zone 2.</li><li>Skip late coffee: it costs you 6 points.</li></ul>
                 </div>
@@ -347,18 +290,18 @@
     <section class="lp-final reveal">
         <div class="lp-final-in">
             <div>
-                <h2>Tomorrow morning, <span class="grad-text">know before you go.</span></h2>
+                <h2>Tomorrow morning, know before you go.</h2>
                 <p>Connect your Apple Watch once. Kardia takes it from there.</p>
             </div>
             <div class="acts">
                 @if (Model.SignedIn)
                 {
-                    <a class="btn-l brand" href="/">Open Kardia @Icons.Get("arrow")</a>
+                    <a class="btn big" href="/">Open Kardia</a>
                 }
                 else
                 {
-                    <a class="btn-l brand" href="@(Model.CanCreateAccount ? "/create-account" : "/sign-in")">@(Model.CanCreateAccount ? "Create your account" : "Sign in") @Icons.Get("arrow")</a>
-                    <small>Already have one? <a href="/sign-in" style="color:var(--rec);font-weight:600">Sign in</a></small>
+                    <a class="btn big" href="@(Model.CanCreateAccount ? "/create-account" : "/sign-in")">@(Model.CanCreateAccount ? "Create your account" : "Sign in")</a>
+                    <small>Already have one? <a href="/sign-in" style="font-weight:700">Sign in</a></small>
                 }
             </div>
         </div>
@@ -368,6 +311,7 @@
         <span>@Icons.Logo(20)Kardia @Model.Version</span>
         <span>Not a medical device. Not affiliated with Apple.</span>
     </footer>
+    </div>
 </div>
 
 @section Scripts {
