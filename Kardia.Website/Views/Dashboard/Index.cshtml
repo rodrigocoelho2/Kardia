@@ -24,15 +24,21 @@
         }
         else
         {
-            <a class="chip warn" href="/settings#apple-watch">@Icons.Get("watch")Connect your Apple Watch</a>
+            <a class="chip warn on-desk" href="/settings#apple-watch">@Icons.Get("watch")Connect your Apple Watch</a>
         }
         @if (flagged.Count >= 2)
         {
-            <a class="chip warn" href="/health@(dateLink)">@Icons.Get("shield")Health Monitor · @flagged.Count signs outside your range</a>
+            <a class="chip warn on-desk" href="/health@(dateLink)">@Icons.Get("shield")Health Monitor · @flagged.Count signs outside your range</a>
         }
         <partial name="_DateNav" model="Model" />
     </div>
 </header>
+
+@* On the phone there's no room next to the title: the alert gets its own row (an unconnected Watch has its card below). *@
+@if (flagged.Count >= 2)
+{
+    <a class="chip warn on-phone rise" style="align-self:flex-start" href="/health@(dateLink)">@Icons.Get("shield")Health Monitor · @flagged.Count signs outside your range</a>
+}
 
 @if (!day.HasData)
 {

@@ -17,7 +17,7 @@ internal sealed record HeartLoad(double Trimp, int[] ZoneSeconds, int? MaxBpm, i
 
 /// <summary>
 /// Strain: how much load your heart took, on a 0–21 scale that gets harder to climb the higher you go (going from 18 to
-/// 19 takes far more than from 8 to 9). Every minute with your heart rate above 30 % of your heart-rate reserve adds to
+/// 19 takes far more than from 8 to 9). Every minute with your heart rate above 20 % of your heart-rate reserve adds to
 /// Banister's training impulse (TRIMP: minutes × reserve × 0.64·e^(1.92 × reserve), with the female constants when
 /// set), and strain = 21 × (1 − e^(−TRIMP / 118)). A 40-minute steady run lands around 10–11, a day with that run and
 /// some walking around 12–13. Pure, unit-tested.

@@ -14,6 +14,9 @@ internal static class KardiaWebsiteStartup
     /// <summary>The rate limit of the public Apple Health address (/api/sync).</summary>
     public const string SyncRateLimit = "sync";
 
+    // Where the proxies in front of Kardia live: this machine, Docker's networks and the LAN.
+    private static readonly string[] PrivateNetworks = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7", "fe80::/10"];
+
     /// <summary>
     /// Registers MVC, anti-forgery, the sign-in (cookie), the sync rate limit and the WebApi client.
     /// </summary>
@@ -50,12 +53,21 @@ internal static class KardiaWebsiteStartup
         });
 
         // Behind a reverse proxy (Nginx Proxy Manager, Cloudflare) the request arrives as plain HTTP: take the real scheme
-        // and client from X-Forwarded-Proto / X-Forwarded-For, so links and the cookie are HTTPS.
+        // and client from X-Forwarded-Proto / X-Forwarded-For, so links and the cookie are HTTPS. There can be two hops
+        // (cloudflared, then Nginx): walk back through every address on a private network and stop at the first public
+        // one, so each person has their own address. Taking only the last hop made everyone outside the house share one,
+        // and five wrong passwords from anyone locked the sign-in for all. A made-up X-Forwarded-For sits further left
+        // than the address Cloudflare adds, so it is never reached.
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedFor;
-            options.KnownIPNetworks.Clear();
+            options.ForwardLimit = null;
             options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+            foreach (var network in PrivateNetworks)
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
         });
 
         return services;

@@ -74,6 +74,7 @@
         <main class="page">
             @if (Model.Unavailable is { } problem)
             {
+                IgnoreBody();   // Razor refuses a layout that drops its body without saying so
                 <section class="card empty">
                     <span class="ico-chip str">@Icons.Get("server")</span>
                     <h2>Kardia's engine isn't answering</h2>

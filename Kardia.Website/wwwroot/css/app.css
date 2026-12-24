@@ -1105,6 +1105,7 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -0.025em; }
 .on-phone { display: none; }
 @media (max-width: 1023px) {
   .on-phone { display: inline; }
+  .chip.on-phone { display: inline-flex; }
   .on-desk { display: none !important; }
 
   /* A tighter top: the bar closer to the edge, the title right under it, the day picker beside the title. */
@@ -1142,3 +1143,6 @@ html.theme-fade, html.theme-fade * { transition: background-color 0.3s ease, col
 .au-or::before, .au-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .discord-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; justify-content: space-between; }
 .discord-row p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; flex: 1 1 260px; }
+
+/* Long settings names in running text break instead of pushing a small phone sideways. */
+p code { overflow-wrap: anywhere; }

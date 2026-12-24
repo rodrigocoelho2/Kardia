@@ -76,8 +76,11 @@ public static class Charts
     public static IHtmlContent MiniRing(double fraction, string cssColor)
     {
         var length = Math.Clamp(fraction, 0, 1) * 94.25;
-        return new HtmlString(string.Create(Invariant,
-            $"<svg class=\"mini-ring\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" style=\"--ring:{cssColor}\"><circle cx=\"20\" cy=\"20\" r=\"15\" fill=\"none\" class=\"ring-track\" stroke-width=\"4\"/><circle cx=\"20\" cy=\"20\" r=\"15\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-dasharray=\"{length:0.0} 94.25\" transform=\"rotate(-90 20 20)\" class=\"ring-val\"/></svg>"));
+        // A zero-length arc still draws its round cap, a stray dot on days without data: leave it out.
+        var arc = length < 0.1 ? string.Empty : string.Create(Invariant,
+            $"<circle cx=\"20\" cy=\"20\" r=\"15\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\" stroke-dasharray=\"{length:0.0} 94.25\" transform=\"rotate(-90 20 20)\" class=\"ring-val\"/>");
+        return new HtmlString(
+            $"<svg class=\"mini-ring\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" style=\"--ring:{cssColor}\"><circle cx=\"20\" cy=\"20\" r=\"15\" fill=\"none\" class=\"ring-track\" stroke-width=\"4\"/>{arc}</svg>");
     }
 
     /// <summary>

@@ -3,6 +3,8 @@
     Layout = "_App";
     ViewData["Title"] = "Weekly plan";
     var plan = Model.Plan;
+    // Without an answer from the engine there is no week yet (the page shows the notice instead).
+    var monday = plan.WeekStart == default ? Model.Today : plan.WeekStart;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     string Show(PlanGoalDTO goal, double value) => goal.Unit switch
     {
@@ -97,7 +99,7 @@
     <section class="card w2 rise" style="--d:3">
         <div class="card-head">
             <h2>Last week</h2>
-            <span class="side-note">@Fmt.Range(plan.WeekStart.AddDays(-7), plan.WeekStart.AddDays(-1)) · @plan.LastWeek.Count(static g => g.Met) of @plan.LastWeek.Count met</span>
+            <span class="side-note">@Fmt.Range(monday.AddDays(-7), monday.AddDays(-1)) · @plan.LastWeek.Count(static g => g.Met) of @plan.LastWeek.Count met</span>
         </div>
         @foreach (var goal in plan.LastWeek)
         {
