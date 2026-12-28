@@ -77,7 +77,7 @@ internal sealed class AiCoachService(
         }
 
         var key = Key(id, topic, date);
-        return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(_states.GetValueOrDefault(key), key));
+        return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(_states.GetValueOrDefault(key), key, await EnabledAsync(id)));
     }
 
     /// <inheritdoc />
@@ -89,9 +89,9 @@ internal sealed class AiCoachService(
         }
 
         var key = Key(id, topic, date);
-        if (!modelClient.Enabled)
+        if (!await EnabledAsync(id))
         {
-            return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(null, key));
+            return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(null, key, false));
         }
 
         var now = timeProvider.GetUtcNow();
@@ -104,7 +104,7 @@ internal sealed class AiCoachService(
             _ = Task.Run(() => RunAsync(id, userId, topic, key.Day));
         }
 
-        return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(state, key));
+        return ServiceApiResponse<AiCoachDTO>.Success(ToDTO(state, key, true));
     }
 
     /// <summary>Gathers the numbers, asks the model and keeps the report.</summary>
@@ -155,24 +155,28 @@ internal sealed class AiCoachService(
         }
 
         _states[key] = finished;
-        return ToDTO(finished, key);
+        return ToDTO(finished, key, modelClient.Enabled);
     }
 
     private (Guid User, AiCoachTopic Topic, DateOnly Day) Key(Guid id, AiCoachTopic topic, DateOnly? date) =>
         (id, topic, date is { } day && day <= clock.Today ? day : clock.Today);
 
-    private AiCoachDTO ToDTO(State? state, (Guid User, AiCoachTopic Topic, DateOnly Day) key) => new()
+    private AiCoachDTO ToDTO(State? state, (Guid User, AiCoachTopic Topic, DateOnly Day) key, bool enabled) => new()
     {
-        Enabled = modelClient.Enabled,
+        Enabled = enabled,
         Topic = key.Topic,
         Date = key.Day,
         Provider = modelClient.Provider,
-        Model = modelClient.Enabled ? modelClient.Model : string.Empty,
+        Model = enabled ? modelClient.Model : string.Empty,
         Running = state?.Running == true,
         StartedAt = state?.Running == true ? state.StartedAt : null,
         Error = state?.Error ?? string.Empty,
         Report = state?.Report,
     };
+
+    /// <summary>The AI is set up, and this account may use it.</summary>
+    private async Task<bool> EnabledAsync(Guid id) =>
+        modelClient.Enabled && options.Value.AiAllows((await userRepository.GetAsync(id))?.Username);
 
     private async Task<Guid?> UserAsync(string userId) => Guid.TryParse(userId, out var id) && await userRepository.GetAsync(id) is not null ? id : null;
 
