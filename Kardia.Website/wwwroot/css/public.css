@@ -63,3 +63,6 @@
 @media (max-width: 560px) {
   .lp-nav .lp-create { display: none; } .lp-steps, .lp-demo, .lp-bento { gap: 12px; } .lp-panel, .lp-tile { padding: 20px; } .demo-out { flex-direction: column; align-items: center; text-align: center; } .demo-out .words { align-items: center; } .age-vis, .stress-vis { grid-template-columns: 1fr; gap: 20px; } .age-vis li { grid-template-columns: minmax(0, 1fr) 90px 42px; } .au-two { grid-template-columns: 1fr; } .au-form { padding: 22px 18px; }
 }
+
+/* ---------- Phone edges on the public pages (--edge-top is in the main stylesheet) ---------- */
+@media (max-width: 899px) { .lp-nav { padding-top: 8px; } .au-top { padding-top: var(--edge-top); } }

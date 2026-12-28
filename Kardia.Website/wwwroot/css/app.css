@@ -467,3 +467,18 @@ a.card:active, .menu-i:active, .btn:active, .round:active, .tag:active, .nudge:a
   :root, [data-theme] { --bg: #FFF; --surface: #FFF; --text: #0E1116; --text-2: #333; --muted: #555; --dim: #666; --line: #DDD; --tile: #F5F5F6; --ink: #0E1116; --ink-2: #444; --shadow: none; }
   .skybox, .bar, .week, .stage, .tabbar, .menu, .no-print, .head-acts, .ai-card { display: none !important; } .page { padding: 0; max-width: none; } .card { break-inside: avoid; border: 1px solid #DDD; } .rise, .wipe, .draw { animation: none; } .waiting { opacity: 1; }
 }
+
+/* ---------- Phone edges: the same in all the apps ----------
+   --edge-top: where the first row starts, 8px under the clock and the Dynamic Island.
+   --edge-bottom: what stays under the tab bar, 12px, or just over the home indicator (20px on an iPhone).
+   --tab-row: the height of the tab bar, without what is under it. */
+:root { --edge-top: calc(env(safe-area-inset-top, 0px) + 8px); --edge-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 14px)); --tab-row: 66px; }
+/* iOS 26 gives an installed app a screen without the status bar's height while the page is shorter than the screen, and
+   everything fixed to the bottom sits that much too high (WebKit 301108): the page is always as tall as the screen. */
+@media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+@media (max-width: 899px) {
+  .bar { padding-top: 8px; }
+  .page { padding-bottom: calc(var(--edge-bottom) + var(--tab-row) + 32px); }
+  .tabbar { bottom: var(--edge-bottom); height: var(--tab-row); }
+  .menu-sheet { bottom: var(--edge-bottom); max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom)); }
+}
