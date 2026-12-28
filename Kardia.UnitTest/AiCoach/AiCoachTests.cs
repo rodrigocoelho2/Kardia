@@ -102,23 +102,15 @@ public sealed class AiCoachTests
     }
 
     [Fact]
-    public async Task MyOwnClaudePlan_AnswersOnlyTheAccountsNamed()
+    public void MyOwnClaudePlan_UsesTheNewestSonnet()
     {
-        var app = new TestApp(demo: true);
-        var user = await app.CreateUserAsync();
-        var name = (await app.Users.GetAsync(Guid.Parse(user)))!.Username;
         var cli = new AiModelClient(TestSupport.Options(configure: static o => { o.AiProvider = "claude-cli"; o.AiApiKey = "k"; }));
-
         Assert.Equal(("claude-cli", true, "sonnet"), (cli.Provider, cli.Enabled, cli.Model));
-        Assert.False((await Service(app, cli, static o => o.AiProvider = "claude-cli").AnalyseAsync(user)).Result!.Running);
-        Assert.False((await Service(app, cli, static o => o.AiOnlyFor = "someone, else").GetAsync(user)).Result!.Enabled);
-        Assert.True((await Service(app, cli, o => o.AiOnlyFor = "x, " + name.ToUpperInvariant()).GetAsync(user)).Result!.Enabled);
-        Assert.True((await Service(app, cli).GetAsync(user)).Result!.Enabled);
     }
 
-    private static AiCoachService Service(TestApp app, IAiModelClient model, Action<Kardia.WebApi.Features.KardiaOptions>? configure = null) => new(
+    private static AiCoachService Service(TestApp app, IAiModelClient model) => new(
         app.Users, app.Profiles, app.DayService, app.PlanService, app.ReportService, app.AgeService, app.JournalService, model, new Kardia.WebApi.Extensions.Globalization.GlobalizationHelper(),
-        app.Clock, app.Time, TestSupport.Options(configure: o => { o.AiLanguage = "Portuguese (Portugal)"; configure?.Invoke(o); }), NullLogger<AiCoachService>.Instance);
+        app.Clock, app.Time, TestSupport.Options(configure: static o => o.AiLanguage = "Portuguese (Portugal)"), NullLogger<AiCoachService>.Instance);
 
     private sealed class FakeModel(string answer) : IAiModelClient
     {

@@ -53,21 +53,4 @@ public sealed class KardiaOptions
 
     /// <summary>Gets or sets the language the AI coach writes in ("English", "Portuguese (Portugal)"…).</summary>
     public string AiLanguage { get; set; } = "English";
-
-    /// <summary>
-    /// Gets or sets who may use the AI: user names separated by commas. Empty: every account, except with "claude-cli",
-    /// where empty means nobody (that one answers with the owner's own Claude plan, which is for one person).
-    /// </summary>
-    public string AiOnlyFor { get; set; } = string.Empty;
-
-    /// <summary>Whether an account may use the AI.</summary>
-    /// <param name="userName">The account's user name.</param>
-    /// <returns>True when it may.</returns>
-    public bool AiAllows(string? userName)
-    {
-        var names = (AiOnlyFor ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return names.Length > 0
-            ? names.Contains((userName ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
-            : !(AiProvider ?? string.Empty).Trim().StartsWith("claude-", StringComparison.OrdinalIgnoreCase);
-    }
 }

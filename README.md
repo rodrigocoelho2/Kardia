@@ -248,7 +248,6 @@ project — creates the `Kardia` database the first time, applies schema changes
 | `KARDIA_PUSH_SUBJECT` | the GitHub page | A contact the push services see: `mailto:you@example.com` or your https address. |
 | `KARDIA_AI_PROVIDER` | — (off) | `anthropic` (Claude), `claude-cli` (my own Claude plan, through the `claude-cli` container) or `openai` (OpenAI, **Ollama**, LM Studio — anything OpenAI-compatible). Empty hides the AI coach. |
 | `KARDIA_AI_API_KEY` | — | The provider's API key (not needed for a local Ollama). |
-| `KARDIA_AI_ONLY_FOR` | — | User names (comma separated) that may use the AI. Empty: everyone, or nobody with `claude-cli`, which is one person's plan. |
 | `KARDIA_AI_MODEL` | `claude-haiku-5-5` · `sonnet` · `gpt-4o-mini` | The model, e.g. `claude-sonnet-5-5` or `llama3.1:8b`. |
 | `KARDIA_AI_BASE_URL` | OpenAI | For `openai`: e.g. `http://192.168.1.10:11434/v1` for Ollama on the NAS. |
 | `KARDIA_AI_LANGUAGE` | `English` | The language the AI writes in, e.g. `Portuguese (Portugal)`. |
