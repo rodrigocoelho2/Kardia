@@ -32,7 +32,10 @@
     var app = document.querySelector("[data-app]");
     if (!meta || !app) return;
     var tops = { today: ["#AED8FF", "#0A1630"], recovery: ["#A6EBCB", "#041C16"], sleep: ["#0F1138", "#06071A"], strain: ["#FFBF95", "#1E0B12"], energy: ["#96DEF8", "#031626"] };
-    meta.setAttribute("content", (tops[app.getAttribute("data-scene")] || tops.today)[light() ? 0 : 1]);
+    var top = tops[app.getAttribute("data-scene")] || tops.today;
+    meta.setAttribute("content", top[light() ? 0 : 1]);
+    var strip = document.querySelector("[data-edge-strip]");
+    if (strip) strip.style.backgroundColor = top[1];   // always the dark sky: the clock over it is white
   };
 
   var init = function (root) {
