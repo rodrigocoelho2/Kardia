@@ -229,8 +229,8 @@ public sealed class InsightModel(KardiaClient apiClient) : WebsiteBaseModel(apiC
     {
         if (result.IsValid && result.Data is not null)
         {
-            // The sidebar shows when the Apple Watch last synced.
-            page.LastSyncAt ??= (await CallAsync(() => ApiClient.SyncKeyGetAsync(userId))).Data?.LastUsedAt;
+            // The sidebar shows when the watch last synced.
+            page.LastSyncAt ??= (await CallAsync(() => ApiClient.SyncKeyGetAsync(userId))).Data?.LastSyncAt;
             return true;
         }
 

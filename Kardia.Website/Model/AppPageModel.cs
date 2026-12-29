@@ -81,7 +81,7 @@ public class AppPageModel
     /// <summary>Gets or sets a message when the WebApi can't be reached (the screen shows it instead of data).</summary>
     public string? Unavailable { get; set; }
 
-    /// <summary>Gets or sets when the Apple Watch last synced (shown in the sidebar; null when it never did).</summary>
+    /// <summary>Gets or sets when the watch last synced (shown in the sidebar; null when it never did).</summary>
     public DateTimeOffset? LastSyncAt { get; set; }
 
     /// <summary>Gets a value indicating whether the day shown is today.</summary>

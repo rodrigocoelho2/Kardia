@@ -10,7 +10,7 @@
         : outside == 1 ? "1 sign outside your range"
         : $"{outside} signs outside your range";
     var lead = !health.Ready ? "The Health Monitor compares last night's numbers with your own typical range. It needs a week of nights to learn it."
-        : outside == 0 ? "Everything your Apple Watch measured overnight sits where it usually does for you."
+        : outside == 0 ? "Everything your watch measured overnight sits where it usually does for you."
         : outside == 1 ? "One number moved away from where it usually sits. On its own that's common: a late meal, a drink or a hard session can do it."
         : "Several numbers moved together. That's often the first sign of a cold, stress or a big training load: take it easy today and see how you feel.";
     string Pct(double value) => Math.Clamp(value, 0, 100).ToString("0.0", inv) + "%";

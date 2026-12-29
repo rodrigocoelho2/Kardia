@@ -1,0 +1,26 @@
+@HostAddress = http://127.0.0.1:5091
+@apiKey = devkey
+@userId = put-an-account-id-here
+
+### The connection (the key's last characters only)
+GET {{HostAddress}}/garmin?userId={{userId}}
+x-api-key: {{apiKey}}
+
+### Connect, or replace the key (Garmin is asked about it first). Never commit a real key.
+POST {{HostAddress}}/garmin
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "userId": "{{userId}}",
+  "key": "put-the-garmin-key-here",
+  "lastsDays": 365
+}
+
+### Read Garmin now
+POST {{HostAddress}}/garmin/sync?userId={{userId}}
+x-api-key: {{apiKey}}
+
+### Disconnect (the days already in stay)
+DELETE {{HostAddress}}/garmin?userId={{userId}}
+x-api-key: {{apiKey}}

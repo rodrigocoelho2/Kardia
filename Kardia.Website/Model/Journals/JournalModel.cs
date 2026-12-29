@@ -30,7 +30,7 @@ public sealed class JournalModel(KardiaClient apiClient) : WebsiteBaseModel(apiC
         var journalCall = CallAsync(() => ApiClient.JournalGetAsync(userId, page.Date));
         var syncCall = CallAsync(() => ApiClient.SyncKeyGetAsync(userId));
         var journal = await journalCall;
-        page.LastSyncAt = (await syncCall).Data?.LastUsedAt;
+        page.LastSyncAt = (await syncCall).Data?.LastSyncAt;
         if (!journal.IsValid || journal.Data is null)
         {
             page.Unavailable = journal.ValidationErrors.FirstOrDefault()?.Message ?? ApiUnavailableMessage;

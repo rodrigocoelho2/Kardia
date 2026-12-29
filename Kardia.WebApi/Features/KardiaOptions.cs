@@ -35,6 +35,9 @@ public sealed class KardiaOptions
     /// </summary>
     public string PushSubject { get; set; } = "https://github.com/rodrigocoelho2/Kardia";
 
+    /// <summary>Gets or sets the address of Garmin's Personal API (another one only in tests).</summary>
+    public string GarminBaseUrl { get; set; } = "https://personal.connectapi.garmin.com";
+
     /// <summary>
     /// Gets or sets the AI coach's provider: "anthropic" (Claude, needs <see cref="AiApiKey"/>), "claude-cli" (the owner's
     /// Claude plan, through the claude-cli container; its key goes in <see cref="AiApiKey"/>), "openai" (any

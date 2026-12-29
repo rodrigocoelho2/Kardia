@@ -61,6 +61,14 @@
     });
   });
 
+  function revokeKey() {
+    if (!confirm("Revoke the key? Health Auto Export and the Shortcut stop syncing until you make a new one.")) return;
+    post("/settings/sync-key/revoke").then(function (result) {
+      if (!result.isValid) { alert(errorText(result)); return; }
+      location.reload();
+    });
+  }
+
   /* Apple Watch key: make one (shown once) or revoke it. */
   var keyPanel = root.querySelector("[data-key-panel]");
   if (keyPanel) {
@@ -83,14 +91,71 @@
           show.scrollIntoView({ behavior: "smooth", block: "center" });
         });
       }
-      if (revoke) {
-        if (!confirm("Revoke the key? Health Auto Export and the Shortcut stop syncing until you make a new one.")) return;
-        post("/settings/sync-key/revoke").then(function (result) {
-          if (!result.isValid) { alert(errorText(result)); return; }
-          location.reload();
-        });
-      }
+      if (revoke) revokeKey();
     });
+  }
+  root.querySelectorAll("[data-garmin] [data-key-revoke]").forEach(function (button) { button.addEventListener("click", revokeKey); });
+
+  /* Your device: the card shows what belongs to the one picked. */
+  var devicePanel = root.querySelector("[data-device-panel]");
+  if (devicePanel) {
+    devicePanel.addEventListener("click", function (event) {
+      var button = event.target.closest("button[data-device]");
+      if (!button) return;
+      var device = button.getAttribute("data-device");
+      devicePanel.querySelectorAll("button[data-device]").forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
+      root.querySelectorAll("[data-device-for]").forEach(function (part) { part.hidden = part.getAttribute("data-device-for").split(" ").indexOf(device) < 0; });
+    });
+  }
+
+  /* Show or hide a pasted key. */
+  root.querySelectorAll("[data-secret-toggle]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var input = document.getElementById(button.getAttribute("aria-controls"));
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "Hide" : "Show";
+    });
+  });
+  root.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (event) { if (!confirm(form.getAttribute("data-confirm"))) event.preventDefault(); });
+  });
+  root.querySelectorAll("form[data-busy-form]").forEach(function (form) {
+    form.addEventListener("submit", function () { var button = form.querySelector("button[type=submit]"); setTimeout(function () { button.disabled = true; }, 0); });
+  });
+  root.querySelectorAll("[data-garmin-change]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var form = document.getElementById("garmin-change");
+      form.hidden = !form.hidden;
+      button.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) form.querySelector("input[name=key]").focus();
+    });
+  });
+
+  /* Garmin: the history bar moves while Kardia reads it. */
+  var garmin = root.querySelector('[data-garmin="busy"]');
+  if (garmin) {
+    var watch = function () {
+      if (!garmin.isConnected) return;
+      if (document.hidden) { setTimeout(watch, 4000); return; }
+      fetch("/settings/garmin", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
+        .then(function (response) { return response.json(); })
+        .then(function (result) {
+          var state = result.isValid && result.data;
+          if (!state) { setTimeout(watch, 15000); return; }
+          if (!state.connected || state.keyRefused) { location.reload(); return; }
+          var box = garmin.querySelector("[data-garmin-history]"), left = state.historyDays - state.historyDone;
+          var days = state.historyDone + " of " + state.historyDays + " days";
+          box.hidden = left <= 0;
+          box.querySelector("[data-garmin-days]").textContent = days;
+          box.querySelector(".meter").setAttribute("aria-label", days + " brought in");
+          box.querySelector(".meter i").style.width = Math.round(100 * state.historyDone / state.historyDays) + "%";
+          if (state.lastSync) garmin.querySelector("[data-garmin-last]").textContent = "Last sync " + state.lastSync;
+          if (left > 0 || state.syncing) setTimeout(watch, state.syncing ? 3000 : 30000);
+        })
+        .catch(function () { setTimeout(watch, 15000); });
+    };
+    setTimeout(watch, 2000);
   }
 
   /* Setup guides: Health Auto Export / Shortcut tabs. */

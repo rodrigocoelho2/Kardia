@@ -146,7 +146,7 @@ internal static class PerformanceReport
         var noun = period == ReportPeriod.Month ? "month" : "week";
         if (report.DaysWithData == 0)
         {
-            return [$"No Apple Watch data this {noun} yet."];
+            return [$"No data from your watch this {noun} yet."];
         }
 
         ReportMetricDTO M(string key) => report.Metrics.First(metric => metric.Key == key);

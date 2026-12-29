@@ -35,6 +35,9 @@ internal sealed class MemoryStore
     /// <summary>Gets the sync keys, by account.</summary>
     public Dictionary<Guid, SyncKeyRow> SyncKeys { get; } = [];
 
+    /// <summary>Gets the Garmin connections, by account.</summary>
+    public Dictionary<Guid, Kardia.WebApi.Features.Garmin.Models.Entities.GarminConnectionRow> Garmin { get; } = [];
+
     /// <summary>Gets the daily values, by account then (day, metric).</summary>
     public Dictionary<Guid, Dictionary<(DateTime Day, int Metric), decimal>> Metrics { get; } = [];
 

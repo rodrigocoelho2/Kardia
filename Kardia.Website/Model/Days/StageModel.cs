@@ -45,7 +45,7 @@ public static class StageModel
             new("sleep", "Sleep", "/sleep" + query, sleep.Performance, 0, "%", sleep.Performance ?? 0, "slp",
                 sleep.HasNight ? Fmt.Duration(sleep.AsleepMinutes) : "No night yet",
                 sleep.HasNight ? Fmt.Duration(sleep.AsleepMinutes) + " asleep" : "No night yet",
-                sleep.HasNight ? $"of the {Fmt.Duration(sleep.NeedMinutes)} you needed" : "Wear your Watch to bed and it shows up here"),
+                sleep.HasNight ? $"of the {Fmt.Duration(sleep.NeedMinutes)} you needed" : "Wear your watch to bed and it shows up here"),
             new("strain", "Strain", "/strain" + query, strain.Score, 1, string.Empty, (strain.Score ?? 0) / 21 * 100, "str",
                 strain.TargetLow > 0 ? $"of {Fmt.One(strain.TargetLow)}+" : string.Empty, StrainTitle(strain), strain.TargetLow > 0 ? $"Aim for {Fmt.One(strain.TargetLow)} to {Fmt.One(strain.TargetHigh)}" : string.Empty),
             new("energy", "Energy", "/energy" + query, energy.Now, 0, string.Empty, energy.Now ?? 0, "nrg", string.Empty,

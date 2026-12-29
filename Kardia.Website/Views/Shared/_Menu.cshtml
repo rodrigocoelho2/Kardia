@@ -19,7 +19,7 @@
         ("Kardia",
         [
             ("/coach", "sparkle", "slp", "AI coach", "A report on your 30 days"),
-            ("/settings", "settings", "rose", "Settings", "Profile, goals, Apple Watch"),
+            ("/settings", "settings", "rose", "Settings", "Profile, goals, your device"),
             ("/about", "info", "plain", "About Kardia", "How the scores work"),
         ]),
     };
@@ -31,11 +31,11 @@
         <b>@Model.UserName</b>
         @if (Model.LastSyncAt is { } synced)
         {
-            <small><i class="live-dot"></i>Apple Watch synced @Fmt.Ago(synced)</small>
+            <small><i class="live-dot"></i>Synced @Fmt.Ago(synced)</small>
         }
         else if (Model.Section is not (AppSection.More or AppSection.Breathe))
         {
-            <small><a href="/settings#apple-watch">Apple Watch settings</a></small>
+            <small><a href="/settings#apple-watch">Connect your device</a></small>
         }
     </div>
     <form method="post" action="/sign-out">

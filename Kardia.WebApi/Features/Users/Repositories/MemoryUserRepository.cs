@@ -142,6 +142,7 @@ internal sealed class MemoryUserRepository(MemoryStore store, TimeProvider timeP
             store.Users.RemoveAll(user => user.UserUniqueID == userId);
             store.Profiles.Remove(userId);
             store.SyncKeys.Remove(userId);
+            store.Garmin.Remove(userId);
             store.Metrics.Remove(userId);
             store.HeartRates.Remove(userId);
             store.Sleeps.Remove(userId);

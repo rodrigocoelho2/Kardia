@@ -66,7 +66,7 @@ internal static class AiPrompt
     } + "\n";
 
     private static string Base(string language) => $$"""
-        You are the coach inside Kardia, a self-hosted app like WHOOP that turns Apple Watch data into recovery (0-100 %,
+        You are the coach inside Kardia, a self-hosted app like WHOOP that turns watch data into recovery (0-100 %,
         from HRV, resting heart rate, breathing and sleep against the person's own 30-day normal), sleep performance
         (sleep against the night's need), strain (0-21, heart load of the day) and cardio load (last 7 days of heart load
         divided by the last 28: below 0.8 detraining, 1.0-1.3 productive, above 1.5 too fast).

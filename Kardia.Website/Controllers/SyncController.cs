@@ -8,7 +8,7 @@ namespace Kardia.Website.Controllers;
 
 /// <summary>
 /// The public address Apple Health data is sent to: Health Auto Export's REST API automation or the Kardia Shortcut.
-/// No cookie: the personal key from Settings › Apple Watch goes in the X-Kardia-Key header (or "Authorization: Bearer …",
+/// No cookie: the personal key from Settings › Your device goes in the X-Kardia-Key header (or "Authorization: Bearer …",
 /// or "key" in the body). The body is passed to the WebApi as it came.
 /// </summary>
 /// <param name="apiClient">The API client.</param>
@@ -61,5 +61,5 @@ public sealed class SyncController(KardiaClient apiClient, ILogger<SyncControlle
     /// <returns>A short explanation.</returns>
     [HttpGet("/api/sync")]
     public IActionResult Explain() =>
-        Json(new { message = "This is where Health Auto Export or the Kardia Shortcut send Apple Health data (POST, JSON). Set it up in Kardia › Settings › Apple Watch." });
+        Json(new { message = "This is where Health Auto Export or the Kardia Shortcut send Apple Health data (POST, JSON). Set it up in Kardia › Settings › Your device." });
 }

@@ -14,6 +14,9 @@ public sealed class SettingPageModel : AppPageModel
     /// <summary>Gets or sets the Apple Watch connection.</summary>
     public SyncKeyDTO Sync { get; set; } = new();
 
+    /// <summary>Gets or sets the Garmin connection.</summary>
+    public GarminDTO Garmin { get; set; } = new();
+
     /// <summary>Gets or sets every account (admins only).</summary>
     public List<UserDTO> Users { get; set; } = [];
 
@@ -26,7 +29,7 @@ public sealed class SettingPageModel : AppPageModel
     /// <summary>Gets or sets the errors of the last form sent.</summary>
     public List<string> Errors { get; set; } = [];
 
-    /// <summary>Gets or sets which form the errors belong to ("profile" or "password").</summary>
+    /// <summary>Gets or sets which form the errors belong to ("profile", "garmin", "password"…).</summary>
     public string? ErrorsFor { get; set; }
 
     /// <summary>Gets or sets the goals and notification choices.</summary>
@@ -78,6 +81,7 @@ public sealed class SettingModel(KardiaClient apiClient) : WebsiteBaseModel(apiC
         page.UserId = userId;
         page.Profile = profile.Data;
         var syncCall = CallAsync(() => ApiClient.SyncKeyGetAsync(userId));
+        var garminCall = CallAsync(() => ApiClient.GarminGetAsync(userId));
         var settingCall = CallAsync(() => ApiClient.SettingGetAsync(userId));
         var userCall = CallAsync(() => ApiClient.UserGetAsync(userId));
         page.Sync = (await syncCall).Data ?? new SyncKeyDTO();
@@ -88,7 +92,8 @@ public sealed class SettingModel(KardiaClient apiClient) : WebsiteBaseModel(apiC
             page.DiscordName = me.DiscordName;
         }
 
-        page.LastSyncAt = page.Sync.LastUsedAt;
+        page.LastSyncAt = page.Sync.LastSyncAt;
+        page.Garmin = (await garminCall).Data ?? new GarminDTO();
         page.Setting = (await settingCall).Data ?? new SettingDTO { UserId = userId };
         if (page.IsAdmin)
         {
@@ -147,6 +152,26 @@ public sealed class SettingModel(KardiaClient apiClient) : WebsiteBaseModel(apiC
     /// <param name="userId">The account.</param>
     /// <returns>Success.</returns>
     public Task<AjaxDataResult<bool>> RevokeKeyAsync(string userId) => CallAsync(() => ApiClient.SyncKeyRevokeAsync(userId));
+
+    /// <summary>Gets the Garmin connection.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The connection.</returns>
+    public Task<AjaxDataResult<GarminDTO>> GarminAsync(string userId) => CallAsync(() => ApiClient.GarminGetAsync(userId));
+
+    /// <summary>Connects Garmin or replaces the key.</summary>
+    /// <param name="item">The account and key.</param>
+    /// <returns>The connection, or why Garmin didn't take the key.</returns>
+    public Task<AjaxDataResult<GarminDTO>> GarminConnectAsync(GarminConnectRequest item) => CallAsync(() => ApiClient.GarminConnectAsync(item));
+
+    /// <summary>Reads Garmin now.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The connection.</returns>
+    public Task<AjaxDataResult<GarminDTO>> GarminSyncAsync(string userId) => CallAsync(() => ApiClient.GarminSyncAsync(userId));
+
+    /// <summary>Forgets the Garmin key.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>Success.</returns>
+    public Task<AjaxDataResult<bool>> GarminDisconnectAsync(string userId) => CallAsync(() => ApiClient.GarminDisconnectAsync(userId));
 
     /// <summary>Deletes an account (admins).</summary>
     /// <param name="identifier">The account.</param>

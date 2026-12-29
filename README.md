@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A <b>self-hosted</b> recovery coach for the <b>Apple Watch</b>: a morning <b>recovery</b> score, a <b>sleep</b> coach,<br>
+  A <b>self-hosted</b> recovery coach for the <b>Apple Watch</b> and <b>Garmin</b>: a morning <b>recovery</b> score, a <b>sleep</b> coach,<br>
   a daily <b>strain</b> target and a <b>biological age</b> you can move — on the phone and on the computer, on your own server.
 </p>
 
@@ -21,6 +21,7 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start-docker-on-the-nas">Quick start</a> ·
   <a href="#connecting-the-apple-watch">Apple Watch</a> ·
+  <a href="#connecting-a-garmin">Garmin</a> ·
   <a href="#notifications-and-the-ai-coach">Notifications & AI</a> ·
   <a href="#how-the-scores-work">The scores</a> ·
   <a href="#development">Development</a>
@@ -227,7 +228,7 @@ Four containers start: **kardia-sql** (SQL Server 2022 Express), **kardia-db-dep
 project — creates the `Kardia` database the first time, applies schema changes on later deploys — and exits),
 **kardia-webapi** (the scores; no port, only the website reaches it) and **kardia-website** (the app). Open
 `http://<nas-ip>:5090`, create the first account with the setup key: it becomes the admin. Then
-**Settings › Apple Watch**.
+**Settings › Your device**.
 
 > The stack is called `kardia` whatever the folder is called, so its volumes are always `kardia_sql` and `kardia_keys`.
 
@@ -266,7 +267,7 @@ page-compressed).
 ## Connecting the Apple Watch
 
 The watch writes everything to **Apple Health** on the iPhone; an app there sends it to Kardia. In
-**Settings › Apple Watch** you'll find the address (`https://<your-kardia>/api/sync`) and a button to make your
+**Settings › Your device** you'll find the address (`https://<your-kardia>/api/sync`) and a button to make your
 **personal key** (shown once, revocable; only its SHA-256 is kept). Every sync is a `POST` with the key in the
 `X-Kardia-Key` header (or `Authorization: Bearer …`).
 
@@ -301,6 +302,32 @@ is their sum, so overlapping exports never count twice (and timed steps tell the
 Other values sent again replace the old ones (totals keep the larger one), and the heart load of each touched day and
 the heart-rate recovery of its workouts are worked out again. The answer says what it brought:
 `1 day · 1 440 heart-rate minutes · 1 night · 1 workout · 9 daily values`.
+
+### Helio Strap (iPhone)
+
+Let **Zepp** write to Apple Health, then follow the Health Auto Export steps above. Android isn't supported yet.
+
+## Connecting a Garmin
+
+No app and no iPhone needed: Kardia reads Garmin's official, read-only
+[Personal API](https://connect.garmin.com/app/settings/personalApiToken).
+
+1. In Garmin Connect (in a browser), open **Personal API Key** and create one, for a year if you can.
+2. In Kardia, **Settings › Your device › Garmin**, paste it and say how long it lasts.
+
+Kardia asks Garmin about the key before saving it, reads the last days, then brings in **90 days of history** and looks for
+new data **every 30 minutes** (one small request when the watch hasn't synced). It gets heart rate (a reading every two
+minutes, and every second or so in workouts, from the watch's own file), nights, HRV, breathing, blood oxygen, steps, energy,
+VO₂ max and workouts. Good to know:
+
+- **The key** is encrypted (AES-256-GCM) with a key made from `KARDIA_API_KEY` and a random value in the database, so a copy
+  of the database can't open it. If you change `KARDIA_API_KEY`, paste the Garmin keys again. Whoever runs the server could
+  read them: Garmin's terms say a key is for its owner's use only, and the screen says so before you paste it.
+- **A week before it ends** Kardia says so on Today and in a notification. Without a key the days already in stay.
+- **Sleep** comes as time in each stage, without the hour by hour chart. Wrist temperature and daylight stay empty.
+- **HRV** is RMSSD on a Garmin and SDNN on an Apple Watch. The two aren't comparable, so your normal starts again if you
+  change watches, and a Garmin's HRV is left out of the biological age.
+- Use **one watch per account**: with two sending data, workouts count twice.
 
 ## Sign in with Discord
 
@@ -385,14 +412,14 @@ each with its unit tests.
 ```
 Kardia.slnx
 ├── Kardia.Database/           SQL Server project (SDK-style .sqlproj → dacpac)
-│   ├── Tables/                User, UserProfile, UserSetting, SyncKey, DailyMetric, HeartRateMinute, SleepNight, Workout,
+│   ├── Tables/                User, UserProfile, UserSetting, SyncKey, GarminConnection, DailyMetric, HeartRateMinute, SleepNight, Workout,
 │   │                          DayLoad, MetricSample, JournalEntry, PushSubscription, PushSent, AppSecret
-│   ├── StoredProcedures/      Users, Profiles, Settings, Syncs, Health, Journals, Push — the only way the WebApi touches data
+│   ├── StoredProcedures/      Users, Profiles, Settings, Syncs, Garmin, Health, Journals, Push — the only way the WebApi touches data
 │   └── Scripts/               post-deployment script and deploy.sh (used by the db-deploy container)
 ├── Kardia.Library/            enums, ServiceApiResponse, validation types, header names (no ASP.NET)
 ├── Kardia.WebApi/             ASP.NET Core API (x-api-key): the scores and the data
 │   ├── Extensions/            API-key authentication, data (Dapper over stored procedures, memory store), time, messages
-│   └── Features/              Users, Profiles, Settings, Syncs, Days, Ages, Journals, Plans, Reports, Push, AiCoach, Demo, Health
+│   └── Features/              Users, Profiles, Settings, Syncs, Garmin, Days, Ages, Journals, Plans, Reports, Push, AiCoach, Demo, Health
 │       └── <Feature>/         Controllers, Models (Entities, DTOs), Repositories (SQL + memory), Services, Http samples
 ├── Kardia.Sdk/                typed client of the WebApi and copies of its DTOs (the Website never references the WebApi)
 ├── Kardia.Website/            ASP.NET Core MVC: the landing page, sign-in, the app, and /api/sync for the iPhone
@@ -446,6 +473,7 @@ JSON, every call with the `x-api-key` header. `userId` is the account's id (32 h
 | `GET age?userId=` | biological age, factors, pace and history |
 | `GET journal?userId=&date=`, `POST journal` | habits of a day and what they do to recovery |
 | `GET`/`POST`/`DELETE sync/key?userId=`, `POST sync/ingest` | the Apple Watch key; what the Website forwards from `/api/sync` (with `X-Kardia-Key`) |
+| `GET`/`POST`/`DELETE garmin?userId=`, `POST garmin/sync?userId=` | the Garmin connection (connect or change the key, disconnect, read now) |
 | `GET day/health?userId=&days=30\|180` | the Health Monitor over 30 days or 6 months |
 | `GET`/`POST setting` | goals (sleep goal, weekly targets) and notification choices |
 | `GET plan?userId=` | this week's plan |
@@ -457,4 +485,4 @@ JSON, every call with the `x-api-key` header. `userId` is the account's id (32 h
 ## Licences
 
 Font: Figtree, SIL Open Font License (`Kardia.Website/wwwroot/fonts`).
-Not affiliated with Apple, WHOOP or Bevel; Apple Watch and Apple Health are trademarks of Apple Inc.
+Not affiliated with Apple, Garmin, WHOOP or Bevel; Apple Watch and Apple Health are trademarks of Apple Inc.

@@ -1,0 +1,55 @@
+@model Kardia.Website.Model.Settings.SettingPageModel
+@{
+    var sync = Model.Sync;
+}
+@* The Apple Health way in (Apple Watch, and the Helio Strap through Zepp on an iPhone): address, key and guides. *@
+<div class="stack" data-key-panel data-has-key="@(sync.HasKey ? "true" : "false")">
+    <div data-device-for="apple">
+        <p class="muted" style="font-size:14px;line-height:1.55">Your Apple Watch saves everything to Apple Health on your iPhone. An app there sends it to Kardia: <b style="color:var(--text)">Health Auto Export</b> (automatic, in the background) or the <b style="color:var(--text)">Kardia Shortcut</b> (free, runs from an automation). Both use the address and key below.</p>
+    </div>
+    <div data-device-for="helio" hidden>
+        <p class="muted" style="font-size:14px;line-height:1.55">The Helio Strap goes through the <b style="color:var(--text)">Zepp</b> app. On iPhone, let Zepp write to Apple Health (in Zepp's settings), then use the same Health Auto Export guide as the Apple Watch. Android isn't supported yet.</p>
+    </div>
+    <div class="tiles">
+        <div class="tile" style="grid-column:1 / -1">
+            <span class="k">Address <span class="dim">POST, JSON</span></span>
+            <div class="keybox"><code id="sync-url">@Model.SyncUrl</code><button type="button" class="btn ghost small" data-copy="#sync-url">@Icons.Get("copy")<span data-label>Copy</span></button></div>
+        </div>
+        <div class="tile" style="grid-column:1 / -1">
+            <span class="k">Key <span class="dim" data-key-hint>@(sync.HasKey ? sync.KeyHint : "none yet")</span></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn @(sync.HasKey ? "ghost" : "rec") small" data-key-create>@Icons.Get("key")@(sync.HasKey ? "Make a new key" : "Make a key")</button>
+                @if (sync.HasKey) { <button type="button" class="btn danger small" data-key-revoke>Revoke</button> }
+            </div>
+        </div>
+    </div>
+    <div class="alert ok" data-key-new hidden>
+        <p style="margin-bottom:8px"><b>Your key — copy it now, it's only shown once.</b></p>
+        <div class="keybox"><code id="sync-key"></code><button type="button" class="btn ghost small" data-copy="#sync-key">@Icons.Get("copy")<span data-label>Copy</span></button></div>
+    </div>
+    @if (sync.LastSummary is { } summary)
+    {
+        <small class="dim">Last sync brought: @summary</small>
+    }
+
+    <div data-tabs style="display:flex;flex-direction:column;gap:16px;margin-top:6px">
+        <div class="tabs-seg" role="tablist" aria-label="How to send it">
+            <button type="button" role="tab" aria-selected="true" aria-controls="guide-hae">Health Auto Export</button>
+            <button type="button" role="tab" aria-selected="false" aria-controls="guide-shortcut">Shortcut</button>
+        </div>
+        <ol class="steps" id="guide-hae" role="tabpanel">
+            <li><span>On the iPhone, install <b>Health Auto Export – JSON+CSV</b> from the App Store and allow it to read Apple Health. REST API automations are part of its premium plan.</span></li>
+            <li><span>Open <b>Automations › New automation</b> and pick <b>REST API</b>. Paste the <b>address</b> above as the URL.</span></li>
+            <li><span>Under <b>Headers</b>, add <b>X-Kardia-Key</b> with your <b>key</b> as the value.</span></li>
+            <li><span>Set <b>Export format: JSON</b>, <b>Export version: 2</b>, data type <b>Health metrics</b> plus <b>Workouts</b>, and <b>Time grouping: Minutes</b> so heart rate comes minute by minute.</span></li>
+            <li><span>Pick the metrics: heart rate, heart rate variability, resting heart rate, respiratory rate, blood oxygen, sleep analysis, sleeping wrist temperature, step count, active and resting energy, time in daylight, VO₂ max, weight.</span></li>
+            <li><span>Set <b>Date range: Since last sync</b> and the cadence (every 15–60 minutes). Tap <b>Manual export</b> once with the last 30 days to fill your history.</span></li>
+        </ol>
+        <ol class="steps" id="guide-shortcut" role="tabpanel" hidden>
+            <li><span>In the <b>Shortcuts</b> app, make a shortcut that uses <b>Find Health Samples</b> for HRV, resting heart rate, respiratory rate, steps and active energy (today).</span></li>
+            <li><span>Put them in a <b>Dictionary</b> with the keys <b>hrv</b>, <b>restingHeartRate</b>, <b>respiratoryRate</b>, <b>steps</b>, <b>activeEnergy</b> and <b>date</b> (yyyy-MM-dd). Units in the values are fine ("68 ms").</span></li>
+            <li><span>Add <b>Get Contents of URL</b>: the <b>address</b> above, method <b>POST</b>, request body <b>JSON</b> with the dictionary, and a header <b>X-Kardia-Key</b> with your <b>key</b>.</span></li>
+            <li><span>In <b>Automation</b>, run it every morning after you wake up and again in the evening. The Shortcut sends daily values; for sleep stages and minute heart rate use Health Auto Export.</span></li>
+        </ol>
+    </div>
+</div>

@@ -14,8 +14,11 @@ public sealed class DayDTO
     /// <summary>Gets or sets a value indicating whether anything was synced for the day.</summary>
     public bool HasData { get; set; }
 
-    /// <summary>Gets or sets when Apple Health last synced (UTC).</summary>
+    /// <summary>Gets or sets when Apple Health or Garmin last synced (UTC).</summary>
     public DateTimeOffset? LastSyncAt { get; set; }
+
+    /// <summary>Gets or sets a note about a Garmin key that ends soon or stopped working, or null.</summary>
+    public string? KeyNote { get; set; }
 
     /// <summary>Gets or sets the recovery.</summary>
     public RecoveryDTO Recovery { get; set; } = new();

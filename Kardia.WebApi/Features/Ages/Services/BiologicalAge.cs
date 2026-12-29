@@ -82,8 +82,8 @@ internal static class BiologicalAge
         factors.Add(new AgeFactor("resting", "Resting heart rate", Round(resting), "bpm", typicalResting,
             resting is { } r ? Math.Clamp((r - typicalResting) * 0.18, -3, 3) : 0));
 
-        // HRV (SDNN falls with age).
-        var hrv = Average(static day => day.Value(HealthMetric.Hrv));
+        // HRV (SDNN falls with age). Garmin measures RMSSD, which these reference values aren't for: those days stay out.
+        var hrv = Average(static day => day.Value(HealthMetric.HrvMethod) is null ? day.Value(HealthMetric.Hrv) : null);
         var typicalHrv = Math.Max(20, 62 - 0.55 * (age - 25));
         factors.Add(new AgeFactor("hrv", "Heart rate variability", Round(hrv), "ms", Math.Round(typicalHrv, 1),
             hrv is { } h ? Math.Clamp(-(h - typicalHrv) / typicalHrv * 4, -2.5, 2.5) : 0));

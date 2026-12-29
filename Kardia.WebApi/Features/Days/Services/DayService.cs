@@ -4,6 +4,8 @@ using Kardia.WebApi.Extensions.Globalization;
 using Kardia.WebApi.Extensions.Time;
 using Kardia.WebApi.Features.Days.Models.DTOs;
 using Kardia.WebApi.Features.Days.Services.Scoring;
+using Kardia.WebApi.Features.Garmin.Repositories;
+using Kardia.WebApi.Features.Garmin.Services;
 using Kardia.WebApi.Features.Journals.Repositories;
 using Kardia.WebApi.Features.Journals.Services;
 using Kardia.WebApi.Features.Profiles.Repositories;
@@ -49,6 +51,7 @@ internal interface IDayService
 /// <param name="profileRepository">Profiles.</param>
 /// <param name="healthDataRepository">Health data.</param>
 /// <param name="syncKeyRepository">Sync keys (the last sync time).</param>
+/// <param name="garminRepository">Garmin connections (the last sync time, a key that ends).</param>
 /// <param name="journalRepository">Journal (its biggest effect feeds the coach).</param>
 /// <param name="dayScoreReader">Scores ranges of days.</param>
 /// <param name="settingRepository">Goals (the sleep goal sets tonight's bedtime).</param>
@@ -59,6 +62,7 @@ internal sealed class DayService(
     IProfileRepository profileRepository,
     IHealthDataRepository healthDataRepository,
     ISyncKeyRepository syncKeyRepository,
+    IGarminRepository garminRepository,
     IJournalRepository journalRepository,
     IDayScoreReader dayScoreReader,
     ISettingRepository settingRepository,
@@ -105,6 +109,7 @@ internal sealed class DayService(
         var steps = (await _healthDataRepository.SamplesListAsync(id, day.ToDateTime(TimeOnly.MinValue), day.AddDays(1).ToDateTime(TimeOnly.MinValue)))
             .Where(static sample => sample.Metric == (int)HealthMetric.Steps).ToList();
         var key = await _syncKeyRepository.GetAsync(id);
+        var garmin = await garminRepository.GetAsync(id);
         var journal = await _journalRepository.ListAsync(id, first, day);
         var impact = JournalImpacts.Calculate(journal.Select(static entry => (DateOnly.FromDateTime(entry.DayDate), entry.Tag)), scores).FirstOrDefault();
 
@@ -123,7 +128,8 @@ internal sealed class DayService(
             Date = day,
             IsToday = isToday,
             HasData = score.HasData || samples.Count > 0,
-            LastSyncAt = key?.LastUsedAt is { } used ? new DateTimeOffset(DateTime.SpecifyKind(used, DateTimeKind.Utc)) : null,
+            LastSyncAt = GarminKeyNote.LastSync(key?.LastUsedAt, garmin?.LastSyncAt),
+            KeyNote = GarminKeyNote.For(garmin, _clock.Today),
             Recovery = Recovery(score),
             Sleep = sleep,
             Strain = Strain(score, facts, samples, workouts, history, isToday ? now : null),

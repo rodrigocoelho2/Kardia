@@ -29,7 +29,7 @@ public sealed class AgeModel(KardiaClient apiClient) : WebsiteBaseModel(apiClien
         var ageCall = CallAsync(() => ApiClient.AgeGetAsync(userId));
         var syncCall = CallAsync(() => ApiClient.SyncKeyGetAsync(userId));
         var age = await ageCall;
-        page.LastSyncAt = (await syncCall).Data?.LastUsedAt;
+        page.LastSyncAt = (await syncCall).Data?.LastSyncAt;
         if (!age.IsValid || age.Data is null)
         {
             page.Unavailable = age.ValidationErrors.FirstOrDefault()?.Message ?? ApiUnavailableMessage;

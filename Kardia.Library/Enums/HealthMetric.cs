@@ -56,4 +56,10 @@ public enum HealthMetric
     /// sleep score.
     /// </summary>
     SleepRestless = 15,
+
+    /// <summary>
+    /// How the day's HRV was measured, written by Kardia: 1 is RMSSD (Garmin); without it, it's Apple's SDNN. The two run on
+    /// different scales, so a day is only compared with days measured the same way.
+    /// </summary>
+    HrvMethod = 16,
 }

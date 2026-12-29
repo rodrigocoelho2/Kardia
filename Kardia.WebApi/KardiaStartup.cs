@@ -9,6 +9,8 @@ using Kardia.WebApi.Features.Ages.Services;
 using Kardia.WebApi.Features.AiCoach.Services;
 using Kardia.WebApi.Features.Days.Services;
 using Kardia.WebApi.Features.Demo.Services;
+using Kardia.WebApi.Features.Garmin.Repositories;
+using Kardia.WebApi.Features.Garmin.Services;
 using Kardia.WebApi.Features.Journals.Repositories;
 using Kardia.WebApi.Features.Journals.Services;
 using Kardia.WebApi.Features.Profiles.Repositories;
@@ -75,6 +77,7 @@ internal static class KardiaStartup
             services.AddSingleton<IUserRepository, MemoryUserRepository>();
             services.AddSingleton<IProfileRepository, MemoryProfileRepository>();
             services.AddSingleton<ISyncKeyRepository, MemorySyncKeyRepository>();
+            services.AddSingleton<IGarminRepository, MemoryGarminRepository>();
             services.AddSingleton<IHealthDataRepository, MemoryHealthDataRepository>();
             services.AddSingleton<IJournalRepository, MemoryJournalRepository>();
             services.AddSingleton<ISettingRepository, MemorySettingRepository>();
@@ -87,6 +90,7 @@ internal static class KardiaStartup
             services.AddSingleton<IUserRepository, UserRepository>();
             services.AddSingleton<IProfileRepository, ProfileRepository>();
             services.AddSingleton<ISyncKeyRepository, SyncKeyRepository>();
+            services.AddSingleton<IGarminRepository, GarminRepository>();
             services.AddSingleton<IHealthDataRepository, HealthDataRepository>();
             services.AddSingleton<IJournalRepository, JournalRepository>();
             services.AddSingleton<ISettingRepository, SettingRepository>();
@@ -119,6 +123,15 @@ internal static class KardiaStartup
 
         // Syncs
         services.AddSingleton<ISyncService, SyncService>();
+
+        // Garmin
+        services.AddSingleton<GarminKeyVault>();
+        services.AddSingleton<IGarminClient, GarminClient>();
+        services.AddSingleton<GarminSync>();
+        services.AddSingleton<GarminWorker>();
+        services.AddSingleton<IGarminQueue>(static provider => provider.GetRequiredService<GarminWorker>());
+        services.AddHostedService(static provider => provider.GetRequiredService<GarminWorker>());
+        services.AddSingleton<IGarminService, GarminService>();
 
         // Ages, Journals
         services.AddSingleton<IAgeService, AgeService>();

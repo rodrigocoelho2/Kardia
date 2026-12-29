@@ -48,7 +48,7 @@ else if (!age.Ready || age.BiologicalAge is not { } bio || age.ChronologicalAge 
     <section class="card empty rise">
         <span class="ico-chip sky">@Icons.Get("age")</span>
         <h2>Learning your body</h2>
-        <p>Biological age needs @age.DaysNeeded days of Apple Watch data so one bad night doesn't decide it. You have @age.DaysWithData.</p>
+        <p>Biological age needs @age.DaysNeeded days of data so one bad night doesn't decide it. You have @age.DaysWithData.</p>
         <div class="progress" style="width:min(360px, 100%)"><i style="width:@Pct(age.DaysWithData * 100.0 / Math.Max(1, age.DaysNeeded))"></i></div>
         <small class="dim">@Math.Max(0, age.DaysNeeded - age.DaysWithData) more @(age.DaysNeeded - age.DaysWithData == 1 ? "day" : "days") to go.</small>
     </section>

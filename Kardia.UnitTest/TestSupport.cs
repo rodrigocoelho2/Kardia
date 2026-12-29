@@ -6,6 +6,7 @@ using Kardia.WebApi.Features;
 using Kardia.WebApi.Features.Ages.Services;
 using Kardia.WebApi.Features.Days.Services;
 using Kardia.WebApi.Features.Demo.Services;
+using Kardia.WebApi.Features.Garmin.Repositories;
 using Kardia.WebApi.Features.Journals.Repositories;
 using Kardia.WebApi.Features.Journals.Services;
 using Kardia.WebApi.Features.Plans.Services;
@@ -65,6 +66,7 @@ internal sealed class TestApp
         Profiles = new MemoryProfileRepository(Store);
         Health = new MemoryHealthDataRepository(Store);
         SyncKeys = new MemorySyncKeyRepository(Store, Time);
+        Garmin = new MemoryGarminRepository(Store);
         Journal = new MemoryJournalRepository(Store);
         Settings = new MemorySettingRepository(Store);
         Push = new MemoryPushRepository(Store);
@@ -75,13 +77,13 @@ internal sealed class TestApp
         UserService = new UserService(Users, Profiles, Seeder, globalization, Clock, options);
         Rebuilder = new ScoreRebuilder(Health, Users, DayLoads, NullLogger<ScoreRebuilder>.Instance);
         ProfileService = new ProfileService(Profiles, Users, globalization, Clock, Rebuilder);
-        DayService = new DayService(Users, Profiles, Health, SyncKeys, Journal, Scores, Settings, globalization, Clock);
+        DayService = new DayService(Users, Profiles, Health, SyncKeys, Garmin, Journal, Scores, Settings, globalization, Clock);
         SettingService = new SettingService(Settings, Users, globalization);
         PlanService = new PlanService(Users, Profiles, Settings, Scores, globalization, Clock);
         ReportService = new ReportService(Users, Profiles, Scores, globalization, Clock);
         AgeService = new AgeService(Users, Profiles, Scores, globalization, Clock);
         JournalService = new JournalService(Journal, Users, Profiles, Scores, globalization, Clock);
-        SyncService = new SyncService(SyncKeys, Health, Users, DayLoads, globalization, Clock, NullLogger<SyncService>.Instance);
+        SyncService = new SyncService(SyncKeys, Garmin, Health, Users, DayLoads, globalization, Clock, NullLogger<SyncService>.Instance);
     }
 
     public FixedTimeProvider Time { get; }
@@ -97,6 +99,8 @@ internal sealed class TestApp
     public MemoryHealthDataRepository Health { get; }
 
     public MemorySyncKeyRepository SyncKeys { get; }
+
+    public MemoryGarminRepository Garmin { get; }
 
     public MemoryJournalRepository Journal { get; }
 

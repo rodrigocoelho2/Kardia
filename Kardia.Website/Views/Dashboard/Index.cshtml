@@ -27,6 +27,10 @@
 
 <h1 class="sr">Today</h1>
 
+@if (Model.IsToday && day.KeyNote is { } keyNote)
+{
+    <a class="nudge rise" href="/settings#apple-watch">@Icons.Get("round-watch")<span><b>@keyNote</b>. Paste a new one in Settings</span>@Icons.Get("right")</a>
+}
 @if (!day.HasData)
 {
     <partial name="_NoData" model="Model" />

@@ -173,6 +173,21 @@ internal static class DayScoreBuilder
             }
         }
 
+        // The HRV of the days before, newest first. Garmin's and Apple's aren't on the same scale, so after a change of watch
+        // it starts from new days: only days measured like the latest one count (this morning may not have its HRV yet).
+        IEnumerable<double> HrvDays(DateOnly day, int first, int last)
+        {
+            var latest = Enumerable.Range(0, Baseline.Days + 1).Select(back => day.AddDays(-back)).FirstOrDefault(date => Metric(date, HealthMetric.Hrv) is not null, day);
+            var method = Metric(latest, HealthMetric.HrvMethod);
+            for (var back = first; back <= last; back++)
+            {
+                if (Metric(day.AddDays(-back), HealthMetric.Hrv) is { } value && Metric(day.AddDays(-back), HealthMetric.HrvMethod).Equals(method))
+                {
+                    yield return value;
+                }
+            }
+        }
+
         var scores = new List<DayScore>();
         var gaps = new Dictionary<DateOnly, int>();
         var strains = new Dictionary<DateOnly, double>();
@@ -211,11 +226,11 @@ internal static class DayScoreBuilder
             int? calm = night is not null && Metric(day, HealthMetric.SleepRestless) is { } restless ? (int)Math.Round(100 - restless) : null;
             int? performance = hours is { } share ? SleepScore.Score(share, consistency, efficiency, calm) : null;
 
-            var hrvBaseline = Baseline.Of(Previous(day, HealthMetric.Hrv), 50, 12);
+            var hrvBaseline = Baseline.Of(HrvDays(day, 1, Baseline.Days), 50, 12);
             var restingBaseline = Baseline.Of(Previous(day, HealthMetric.RestingHeartRate), 60, 4);
             var sleepingBaseline = Baseline.Of(Previous(day, HealthMetric.SleepingHeartRate), 53, 4);
             var sleepingNow = sleepingBaseline.Count >= 4 ? Metric(day, HealthMetric.SleepingHeartRate) : null;
-            var hrvWeek = Enumerable.Range(0, 7).Select(back => Metric(day.AddDays(-back), HealthMetric.Hrv)).Where(static value => value > 0).Select(static value => Math.Log(value!.Value)).ToList();
+            var hrvWeek = HrvDays(day, 0, 6).Where(static value => value > 0).Select(static value => Math.Log(value)).ToList();
             var respiratoryBaseline = Baseline.Of(Previous(day, HealthMetric.RespiratoryRate), 15, 0.8);
             var temperatureBaseline = Baseline.Of(Previous(day, HealthMetric.WristTemperature), 36.3, 0.3);
             var oxygenBaseline = Baseline.Of(Previous(day, HealthMetric.BloodOxygen), 97, 1.2);

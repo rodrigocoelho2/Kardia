@@ -15,6 +15,9 @@ public sealed class SyncKeyDTO
     /// <summary>Gets or sets when it was last used.</summary>
     public DateTimeOffset? LastUsedAt { get; set; }
 
+    /// <summary>Gets or sets when anything last synced, from Apple Health or from Garmin.</summary>
+    public DateTimeOffset? LastSyncAt { get; set; }
+
     /// <summary>Gets or sets what the last sync brought.</summary>
     public string? LastSummary { get; set; }
 }

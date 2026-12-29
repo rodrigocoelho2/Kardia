@@ -34,6 +34,9 @@ public sealed class SettingController(KardiaClient apiClient, IOptions<WebsiteOp
             "password" => "Password changed. Other devices have been signed out.",
             "goals" => "Goals saved. The weekly plan and tonight's bedtime use them now.",
             "notifications" => "Notification choices saved.",
+            "garmin" => "Garmin is connected. Your days are on their way.",
+            "garmin-key" => "New Garmin key saved.",
+            "garmin-off" => "Garmin is disconnected. The days you already had stay.",
             "theme" => "Appearance saved for this browser.",
             _ => null,
         };
@@ -265,6 +268,64 @@ public sealed class SettingController(KardiaClient apiClient, IOptions<WebsiteOp
     [HttpPost("/settings/sync-key/revoke")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RevokeKeyAsync() => Json(await new SettingModel(ApiClient).RevokeKeyAsync(UserId));
+
+    /// <summary>Connects Garmin, or replaces its key.</summary>
+    /// <param name="key">The personal API key from Garmin Connect.</param>
+    /// <param name="lastsDays">How long it lasts, in days.</param>
+    /// <returns>A redirect, or the page with why the key wasn't taken (never with the key).</returns>
+    [HttpPost("/settings/garmin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GarminAsync([FromForm] string? key, [FromForm] int lastsDays)
+    {
+        var model = new SettingModel(ApiClient);
+        var known = (await model.GarminAsync(UserId)).Data is { Connected: true };
+        var result = await model.GarminConnectAsync(new GarminConnectRequest { UserId = UserId, Key = key, LastsDays = lastsDays });
+        if (result.IsValid)
+        {
+            return Redirect($"/settings?saved={(known ? "garmin-key" : "garmin")}#apple-watch");
+        }
+
+        var page = await PageAsync();
+        page.Errors = [.. result.ValidationErrors.Select(static error => error.Message)];
+        page.ErrorsFor = "garmin";
+        ModelState.Clear();
+        return View("Index", page);
+    }
+
+    /// <summary>The Garmin connection (JSON, for the progress on screen).</summary>
+    /// <returns>JSON <c>AjaxDataResult</c> with the connection.</returns>
+    [HttpGet("/settings/garmin")]
+    public async Task<IActionResult> GarminAsync()
+    {
+        var result = await new SettingModel(ApiClient).GarminAsync(UserId);
+        return Json(new
+        {
+            result.IsValid,
+            Data = result.Data is { } garmin
+                ? new { garmin.Connected, garmin.KeyRefused, garmin.Syncing, garmin.HistoryDays, garmin.HistoryDone, LastSync = garmin.LastSyncAt is null ? null : Fmt.Ago(garmin.LastSyncAt) }
+                : null,
+        });
+    }
+
+    /// <summary>Reads Garmin now.</summary>
+    /// <returns>Back to the settings.</returns>
+    [HttpPost("/settings/garmin/sync")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GarminSyncAsync()
+    {
+        await new SettingModel(ApiClient).GarminSyncAsync(UserId);
+        return Redirect("/settings#apple-watch");
+    }
+
+    /// <summary>Disconnects Garmin.</summary>
+    /// <returns>Back to the settings.</returns>
+    [HttpPost("/settings/garmin/disconnect")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GarminDisconnectAsync()
+    {
+        var result = await new SettingModel(ApiClient).GarminDisconnectAsync(UserId);
+        return Redirect($"/settings{(result.IsValid ? "?saved=garmin-off" : string.Empty)}#apple-watch");
+    }
 
     /// <summary>Deletes an account (admins; never their own from here).</summary>
     /// <param name="identifier">The account.</param>

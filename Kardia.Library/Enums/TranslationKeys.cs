@@ -79,4 +79,16 @@ public enum TranslationKeys
 
     /// <summary>Discord is the only way into the account, so it can't be unlinked before a password is set.</summary>
     DiscordNeedsPassword,
+
+    /// <summary>Text that can't be a Garmin key.</summary>
+    GarminKeyInvalid,
+
+    /// <summary>Garmin refused the key.</summary>
+    GarminKeyRefused,
+
+    /// <summary>Garmin can't be reached.</summary>
+    GarminBusy,
+
+    /// <summary>There's no Garmin connection.</summary>
+    GarminNotConnected,
 }

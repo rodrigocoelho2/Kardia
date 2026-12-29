@@ -1,6 +1,8 @@
 using Kardia.Library.Services;
 using Kardia.WebApi.Extensions.Time;
 using Kardia.WebApi.Features.Days.Services;
+using Kardia.WebApi.Features.Garmin.Repositories;
+using Kardia.WebApi.Features.Garmin.Services;
 using Kardia.WebApi.Features.Push.Models.Entities;
 using Kardia.WebApi.Features.Push.Repositories;
 using Kardia.WebApi.Features.Reports.Services;
@@ -19,6 +21,7 @@ namespace Kardia.WebApi.Features.Push.Services;
 /// <param name="settingRepository">What each account wants.</param>
 /// <param name="dayService">Today.</param>
 /// <param name="reportService">The weekly and monthly assessments.</param>
+/// <param name="garminRepository">Garmin connections (keys that end).</param>
 /// <param name="clock">The app's clock.</param>
 /// <param name="options">The options (push on or off).</param>
 /// <param name="logger">The logger.</param>
@@ -28,6 +31,7 @@ internal sealed class NotificationWorker(
     ISettingRepository settingRepository,
     IDayService dayService,
     IReportService reportService,
+    IGarminRepository garminRepository,
     IAppClock clock,
     IOptions<KardiaOptions> options,
     ILogger<NotificationWorker> logger) : BackgroundService
@@ -97,6 +101,15 @@ internal sealed class NotificationWorker(
             {
                 due.AddRange(NotificationPlanner.Daily(now, day, setting));
             }
+        }
+
+        // A key that ends stops the data without a sound, so this one goes out whatever the choices are.
+        var garmin = now.Hour is >= 9 and < 21 ? await garminRepository.GetAsync(userId) : null;
+        if (GarminKeyNote.For(garmin, clock.Today) is { } note)
+        {
+            due.Add(new Notification(
+                $"garmin-{(garmin!.KeyRefused ? "refused" : "ends")}:{garmin.ExpiresOn:yyyy-MM-dd}",
+                new PushMessage(note, "Create a new one in Garmin Connect and paste it in Settings. The days you already have stay.", "/settings#apple-watch", "garmin")));
         }
 
         var sent = 0;

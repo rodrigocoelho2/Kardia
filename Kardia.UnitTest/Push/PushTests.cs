@@ -172,7 +172,7 @@ public sealed class PushTests
         var handler = new RecordingHandler(HttpStatusCode.Created);
         var (_, p256dh, auth) = Browser();
         await Service(app, handler).SubscribeAsync(new PushSubscribeRequest { UserId = user, Endpoint = Endpoint, P256dh = p256dh, Auth = auth });
-        var worker = new NotificationWorker(app.Push, Sender(app, handler), app.Settings, app.DayService, app.ReportService, app.Clock, TestSupport.Options(), NullLogger<NotificationWorker>.Instance);
+        var worker = new NotificationWorker(app.Push, Sender(app, handler), app.Settings, app.DayService, app.ReportService, app.Garmin, app.Clock, TestSupport.Options(), NullLogger<NotificationWorker>.Instance);
 
         var first = await worker.RunOnceAsync();
         var second = await worker.RunOnceAsync();

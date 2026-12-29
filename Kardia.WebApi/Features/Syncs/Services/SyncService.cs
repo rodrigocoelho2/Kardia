@@ -9,6 +9,8 @@ using Kardia.WebApi.Extensions.Globalization;
 using Kardia.WebApi.Extensions.Time;
 using Kardia.WebApi.Features.Days.Services;
 using Kardia.WebApi.Features.Days.Services.Scoring;
+using Kardia.WebApi.Features.Garmin.Repositories;
+using Kardia.WebApi.Features.Garmin.Services;
 using Kardia.WebApi.Features.Syncs.Models.DTOs;
 using Kardia.WebApi.Features.Syncs.Models.Entities;
 using Kardia.WebApi.Features.Syncs.Repositories;
@@ -41,6 +43,12 @@ internal interface ISyncService
     /// <param name="body">The JSON body.</param>
     /// <returns>What was imported.</returns>
     Task<ServiceApiResponse<SyncIngestResultDTO>> IngestAsync(string? key, JsonElement body);
+
+    /// <summary>Saves finished days read straight from a watch maker (Garmin) and works out the scores they touch.</summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="data">The days.</param>
+    /// <returns>What was imported.</returns>
+    Task<SyncIngestResultDTO> ImportAsync(Guid userId, HealthPayloadData data);
 }
 
 /// <summary>
@@ -48,6 +56,7 @@ internal interface ISyncService
 /// <see cref="HealthPayload"/>, saved, and the touched days' loads are recomputed.
 /// </summary>
 /// <param name="syncKeyRepository">Sync keys.</param>
+/// <param name="garminRepository">Garmin connections (the last sync time).</param>
 /// <param name="healthDataRepository">Health data.</param>
 /// <param name="userRepository">Accounts.</param>
 /// <param name="dayLoadService">Recomputes day loads.</param>
@@ -56,6 +65,7 @@ internal interface ISyncService
 /// <param name="logger">Logger (never logs a key).</param>
 internal sealed class SyncService(
     ISyncKeyRepository syncKeyRepository,
+    IGarminRepository garminRepository,
     IHealthDataRepository healthDataRepository,
     IUserRepository userRepository,
     IDayLoadService dayLoadService,
@@ -81,7 +91,10 @@ internal sealed class SyncService(
             return ServiceApiResponse<SyncKeyDTO>.NotFound(await _globalizationHelper.TranslateAsync(nameof(TranslationKeys.NoRecordsFound), userId ?? string.Empty));
         }
 
-        return ServiceApiResponse<SyncKeyDTO>.Success(ToDTO(await _syncKeyRepository.GetAsync(id)));
+        var row = await _syncKeyRepository.GetAsync(id);
+        var dto = ToDTO(row);
+        dto.LastSyncAt = GarminKeyNote.LastSync(row?.LastUsedAt, (await garminRepository.GetAsync(id))?.LastSyncAt);
+        return ServiceApiResponse<SyncKeyDTO>.Success(dto);
     }
 
     /// <inheritdoc />
@@ -183,35 +196,10 @@ internal sealed class SyncService(
                 return new SyncIngestResultDTO { Summary = "Nothing new" };
             }
 
-            await _healthDataRepository.MetricsSaveAsync(id, data.Metrics);
-            await _healthDataRepository.HeartRatesSaveAsync(id, data.HeartRates);
-            await _healthDataRepository.SleepsSaveAsync(id, await MergeNightsAsync(id, data.Sleeps));
-            await _healthDataRepository.WorkoutsSaveAsync(id, data.Workouts);
-            await SaveVitalsAsync(id, data);
-            DataVersion.Bump(id);
-            var saved = watch.ElapsedMilliseconds;
-
-            // A new resting heart rate changes the load of its day too, and a new night its heart rate asleep.
-            var loadDays = data.HeartRates.Select(static row => DateOnly.FromDateTime(row.MinuteAt))
-                .Concat(data.Metrics.Where(static row => row.Metric == (int)HealthMetric.RestingHeartRate).Select(static row => DateOnly.FromDateTime(row.DayDate)))
-                .Concat(data.Sleeps.Select(static night => DateOnly.FromDateTime(night.NightDate)));
-            await _dayLoadService.RecomputeAsync(id, loadDays);
-
-            var days = data.Days.ToList();
-            var result = new SyncIngestResultDTO
-            {
-                Days = days.Count,
-                Metrics = data.Metrics.Count + data.Samples.Select(static sample => (sample.SampleAt.Date, sample.Metric)).Distinct().Count(),
-                HeartRates = data.HeartRates.Count,
-                Sleeps = data.Sleeps.Count,
-                Workouts = data.Workouts.Count,
-                From = days.Count > 0 ? days[0] : null,
-                To = days.Count > 0 ? days[^1] : null,
-            };
-            result.Summary = Summary(result);
+            var result = await SaveAsync(id, data, await MergeNightsAsync(id, data.Sleeps));
             await _syncKeyRepository.MarkAsync(id, result.Summary);
             if (_logger.IsEnabled(LogLevel.Information))
-                _logger.LogInformation("Sync for {UserId}: {Summary} (read {Parse} ms, saved {Save} ms, strain {Load} ms)", id, result.Summary, parsed, saved - parsed, watch.ElapsedMilliseconds - saved);
+                _logger.LogInformation("Sync for {UserId}: {Summary} (read {Parse} ms, saved and scored {Save} ms)", id, result.Summary, parsed, watch.ElapsedMilliseconds - parsed);
 
             return result;
         }
@@ -225,6 +213,63 @@ internal sealed class SyncService(
         {
             OneAtATime.Release();
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<SyncIngestResultDTO> ImportAsync(Guid userId, HealthPayloadData data)
+    {
+        if (data.IsEmpty)
+        {
+            return new SyncIngestResultDTO { Summary = "Nothing new" };
+        }
+
+        await OneAtATime.WaitAsync();
+        try
+        {
+            // The maker's nights are finished: the latest word on a night replaces the one saved.
+            return await SaveAsync(userId, data, data.Sleeps);
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
+    /// <summary>
+    /// Saves what a sync brought and works out the loads of the days it touched.
+    /// </summary>
+    /// <param name="id">The account.</param>
+    /// <param name="data">What the sync brought.</param>
+    /// <param name="nights">Its nights, ready to save.</param>
+    /// <returns>What was imported.</returns>
+    private async Task<SyncIngestResultDTO> SaveAsync(Guid id, HealthPayloadData data, IReadOnlyList<SleepNightRow> nights)
+    {
+        await _healthDataRepository.MetricsSaveAsync(id, data.Metrics);
+        await _healthDataRepository.HeartRatesSaveAsync(id, data.HeartRates);
+        await _healthDataRepository.SleepsSaveAsync(id, nights);
+        await _healthDataRepository.WorkoutsSaveAsync(id, data.Workouts);
+        await SaveVitalsAsync(id, data);
+        DataVersion.Bump(id);
+
+        // A new resting heart rate changes the load of its day too, and a new night its heart rate asleep.
+        var loadDays = data.HeartRates.Select(static row => DateOnly.FromDateTime(row.MinuteAt))
+            .Concat(data.Metrics.Where(static row => row.Metric == (int)HealthMetric.RestingHeartRate).Select(static row => DateOnly.FromDateTime(row.DayDate)))
+            .Concat(data.Sleeps.Select(static night => DateOnly.FromDateTime(night.NightDate)));
+        await _dayLoadService.RecomputeAsync(id, loadDays);
+
+        var days = data.Days.ToList();
+        var result = new SyncIngestResultDTO
+        {
+            Days = days.Count,
+            Metrics = data.Metrics.Count(static row => row.Metric != (int)HealthMetric.HrvMethod) + data.Samples.Select(static sample => (sample.SampleAt.Date, sample.Metric)).Distinct().Count(),
+            HeartRates = data.HeartRates.Count,
+            Sleeps = data.Sleeps.Count,
+            Workouts = data.Workouts.Count,
+            From = days.Count > 0 ? days[0] : null,
+            To = days.Count > 0 ? days[^1] : null,
+        };
+        result.Summary = Summary(result);
+        return result;
     }
 
     /// <summary>

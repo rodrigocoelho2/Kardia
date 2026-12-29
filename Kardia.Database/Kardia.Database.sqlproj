@@ -16,6 +16,7 @@
   <ItemGroup>
     <Folder Include="Tables\" />
     <Folder Include="StoredProcedures\" />
+    <Folder Include="StoredProcedures\Garmin\" />
     <Folder Include="StoredProcedures\Health\" />
     <Folder Include="StoredProcedures\Journals\" />
     <Folder Include="StoredProcedures\Profiles\" />
@@ -30,6 +31,7 @@
     <Build Include="Tables\dbo.AppSecret.sql" />
     <Build Include="Tables\dbo.DailyMetric.sql" />
     <Build Include="Tables\dbo.DayLoad.sql" />
+    <Build Include="Tables\dbo.GarminConnection.sql" />
     <Build Include="Tables\dbo.HeartRateMinute.sql" />
     <Build Include="Tables\dbo.JournalEntry.sql" />
     <Build Include="Tables\dbo.MetricSample.sql" />
@@ -41,6 +43,10 @@
     <Build Include="Tables\dbo.UserProfile.sql" />
     <Build Include="Tables\dbo.UserSetting.sql" />
     <Build Include="Tables\dbo.Workout.sql" />
+    <Build Include="StoredProcedures\Garmin\dbo.GarminConnectionDelete.sql" />
+    <Build Include="StoredProcedures\Garmin\dbo.GarminConnectionList.sql" />
+    <Build Include="StoredProcedures\Garmin\dbo.GarminConnectionMark.sql" />
+    <Build Include="StoredProcedures\Garmin\dbo.GarminConnectionSave.sql" />
     <Build Include="StoredProcedures\Health\dbo.DailyMetricList.sql" />
     <Build Include="StoredProcedures\Health\dbo.DailyMetricSave.sql" />
     <Build Include="StoredProcedures\Health\dbo.DayLoadList.sql" />

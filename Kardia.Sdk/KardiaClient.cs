@@ -212,6 +212,26 @@ public sealed class KardiaClient(HttpClient httpClient)
     /// <returns>A task that completes on success.</returns>
     public Task SyncKeyRevokeAsync(string userId) => DeleteAsync($"sync/key?userId={Uri.EscapeDataString(userId)}");
 
+    /// <summary>Gets the Garmin connection (the key's last characters only).</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The connection.</returns>
+    public Task<GarminDTO> GarminGetAsync(string userId) => GetAsync<GarminDTO>($"garmin?userId={Uri.EscapeDataString(userId)}");
+
+    /// <summary>Connects Garmin or replaces the key.</summary>
+    /// <param name="item">The account and key.</param>
+    /// <returns>The connection.</returns>
+    public Task<GarminDTO> GarminConnectAsync(GarminConnectRequest item) => PostAsync<GarminDTO>("garmin", item);
+
+    /// <summary>Reads Garmin now, in the background.</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The connection.</returns>
+    public Task<GarminDTO> GarminSyncAsync(string userId) => PostAsync<GarminDTO>($"garmin/sync?userId={Uri.EscapeDataString(userId)}", null);
+
+    /// <summary>Forgets the Garmin key (the days already in stay).</summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>A task that completes on success.</returns>
+    public Task GarminDisconnectAsync(string userId) => DeleteAsync($"garmin?userId={Uri.EscapeDataString(userId)}");
+
     /// <summary>Forwards an Apple Health export as it arrived.</summary>
     /// <param name="key">The personal key that came with it (header or body).</param>
     /// <param name="body">The raw JSON body.</param>

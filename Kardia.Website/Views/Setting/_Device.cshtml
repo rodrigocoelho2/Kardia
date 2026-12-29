@@ -1,0 +1,164 @@
+@model Kardia.Website.Model.Settings.SettingPageModel
+@{
+    var sync = Model.Sync;
+    var garmin = Model.Garmin;
+    var english = System.Globalization.CultureInfo.InvariantCulture;
+    var daysLeft = garmin.ExpiresOn is { } ends ? ends.DayNumber - Clock.Today.DayNumber : 999;
+    var renew = garmin.Connected && (garmin.KeyRefused || daysLeft is >= 0 and <= 7);
+    var picked = Model.ErrorsFor == "garmin" ? "garmin" : "apple";
+    var history = garmin.HistoryDays > garmin.HistoryDone && !garmin.KeyRefused;
+    var errors = Model.ErrorsFor == "garmin" ? Model.Errors : [];
+    const string keyPage = "https://connect.garmin.com/app/settings/personalApiToken";
+    var devices = new[] { ("apple", "watch", "Apple Watch"), ("garmin", "round-watch", "Garmin"), ("helio", "strap", "Helio Strap") };
+}
+@functions {
+    private async Task KeyForm(string label, string button, List<string> errors)
+    {
+        <form class="form" method="post" action="/settings/garmin" autocomplete="off" data-busy-form>
+            @Html.AntiForgeryToken()
+            <div class="field">
+                <label for="garmin-key">@label</label>
+                <div class="secret">
+                    <input class="input" id="garmin-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="4000" placeholder="Paste your key" aria-describedby="garmin-key-help" @(errors.Count > 0 ? "aria-invalid=true" : "") />
+                    <button type="button" data-secret-toggle aria-controls="garmin-key">Show</button>
+                </div>
+                @if (errors.Count > 0)
+                {
+                    <div class="alert err" role="alert">@foreach (var error in errors) { <p>@error</p> }</div>
+                }
+                <small id="garmin-key-help">Kept encrypted and never shown again. Kardia can only read with it, it can't change anything in your Garmin.</small>
+            </div>
+            <label class="field">The key lasts
+                <select class="input" name="lastsDays">
+                    <option value="365" selected>1 year</option>
+                    <option value="180">180 days</option>
+                    <option value="90">90 days</option>
+                    <option value="30">30 days</option>
+                </select>
+                <small>What you chose when you created it, so Kardia can tell you before it ends.</small>
+            </label>
+            <button class="btn block" type="submit">@button</button>
+        </form>
+    }
+}
+
+@if (!garmin.Connected)
+{
+    <section class="card w2 rise" id="apple-watch" data-device-panel>
+        <div class="card-head">
+            <h2>What do you wear?</h2>
+            @if (sync.LastUsedAt is { } used)
+            {
+                <span class="chip sync"><span class="live-dot"></span>Last sync @Fmt.Ago(used)</span>
+            }
+            else
+            {
+                <span class="chip warn">Not connected</span>
+            }
+        </div>
+        <div class="devices" role="group" aria-label="Your device">
+            @foreach (var (id, icon, name) in devices)
+            {
+                <button type="button" data-device="@id" aria-pressed="@(id == picked ? "true" : "false")">@Icons.Get(icon)<span>@name</span></button>
+            }
+        </div>
+
+        <div data-device-for="garmin" class="stack" hidden="@(picked != "garmin")">
+            @if (sync.LastUsedAt is not null)
+            {
+                <p class="notice">Your Apple Watch is still sending data. Once Garmin is connected, revoke the Apple Watch key: with both, workouts count twice.</p>
+            }
+            @{ await KeyForm("Garmin key", "Connect Garmin", errors); }
+        </div>
+        <div data-device-for="apple helio" class="stack" hidden="@(picked == "garmin")">
+            <partial name="_AppleHealth" model="Model" />
+        </div>
+    </section>
+    <section class="card rise" data-device-for="garmin" hidden="@(picked != "garmin")">
+        <div class="card-head"><h2>Where to find the key</h2></div>
+        <ol class="steps">
+            <li><span>Open <b>Garmin Connect</b> in a browser and sign in.</span></li>
+            <li><span>Go to <b>Personal API Key</b> and choose <b>Create Key</b>, for one year.</span></li>
+            <li><span>Copy it straight away, Garmin shows it only once. Paste it here.</span></li>
+        </ol>
+        <a class="btn ghost" href="@keyPage" target="_blank" rel="noopener noreferrer">Open the key page</a>
+        <p class="notice">Garmin's terms say the key is for your own use only. Pasting it here shares it with whoever runs this Kardia. You can delete it in Garmin Connect at any time.</p>
+    </section>
+}
+else
+{
+    <section class="card w2 rise" id="apple-watch" data-garmin="@(history || garmin.Syncing ? "busy" : "idle")">
+        <div class="device-top">
+            <span class="ico-chip @(renew ? "mid" : "nrg")">@Icons.Get("round-watch")</span>
+            <div>
+                <h2>@(garmin.KeyRefused ? "Your key stopped working" : !renew ? "Garmin connected" : daysLeft == 0 ? "Your key ends today" : daysLeft == 1 ? "Your key ends tomorrow" : $"Your key ends in {daysLeft} days")</h2>
+                <small>@if (!renew) { <span class="live-dot"></span> }<span data-garmin-last>@(renew && !garmin.KeyRefused ? "Still syncing. " : "")@(garmin.LastSyncAt is null ? (garmin.KeyRefused ? "Never synced" : "Reading your Garmin now") : "Last sync " + Fmt.Ago(garmin.LastSyncAt))</span></small>
+            </div>
+        </div>
+
+        @if (renew)
+        {
+            <p class="muted">Garmin keys last a year at most. Delete the old one in Garmin Connect, create another and paste it here. Your history stays as it is.</p>
+            await KeyForm("New Garmin key", "Save new key", errors);
+            <a class="btn ghost" href="@keyPage" target="_blank" rel="noopener noreferrer">Open the key page</a>
+        }
+
+        <div class="device-history" data-garmin-history hidden="@(!history)">
+            <div><b>Bringing in your history</b><span data-garmin-days>@garmin.HistoryDone of @garmin.HistoryDays days</span></div>
+            <span class="meter" role="img" aria-label="@garmin.HistoryDone of @garmin.HistoryDays days brought in"><i style="width:@((garmin.HistoryDone * 100 / Math.Max(1, garmin.HistoryDays)).ToString(english))%;--f1:#2590E6;--f2:#7CC9FA"></i></span>
+            <small>You can close this page. Your first recovery shows up when it finishes.</small>
+        </div>
+
+        <dl class="device-facts">
+            <div><dt>Key</dt><dd>ends in @garmin.KeyHint</dd></div>
+            @if (garmin.ExpiresOn is { } until && !garmin.KeyRefused && daysLeft >= 0)
+            {
+                <div><dt>Works until</dt><dd>@until.ToString("d MMMM yyyy", english)</dd></div>
+            }
+            @if (!garmin.KeyRefused)
+            {
+                <div><dt>New data</dt><dd>every 30 minutes</dd></div>
+            }
+        </dl>
+
+        @if (sync.HasKey)
+        {
+            <div class="notice"><span>The Apple Watch key is still on. If both send data, workouts count twice.</span><button type="button" class="btn danger small" data-key-revoke>Revoke it</button></div>
+        }
+
+        @if (!garmin.KeyRefused)
+        {
+            <form method="post" action="/settings/garmin/sync" data-busy-form>
+                @Html.AntiForgeryToken()
+                <button class="btn @(renew ? "ghost" : "") block" type="submit">Sync now</button>
+            </form>
+        }
+        <div class="device-actions">
+            @if (!renew)
+            {
+                <button type="button" class="btn ghost" data-garmin-change aria-expanded="@(errors.Count > 0 ? "true" : "false")" aria-controls="garmin-change">Change key</button>
+            }
+            <form method="post" action="/settings/garmin/disconnect" data-confirm="Disconnect Garmin? Kardia forgets the key and stops syncing. The days you already have stay.">
+                @Html.AntiForgeryToken()
+                <button class="btn danger block" type="submit">Disconnect</button>
+            </form>
+        </div>
+        @if (!renew)
+        {
+            <div id="garmin-change" class="stack" hidden="@(errors.Count == 0)">
+                @{ await KeyForm("New Garmin key", "Save new key", errors); }
+                <a class="btn ghost" href="@keyPage" target="_blank" rel="noopener noreferrer">Open the key page</a>
+            </div>
+        }
+    </section>
+    <section class="card rise">
+        <div class="card-head"><h2>What comes from Garmin</h2></div>
+        <div class="chips-wrap">
+            @foreach (var kind in new[] { "Heart rate", "HRV", "Sleep", "Workouts", "Breathing", "Blood oxygen", "Steps", "Calories", "VO₂ max" })
+            {
+                <span class="chip">@kind</span>
+            }
+        </div>
+        <p class="muted small">Sleep comes as time in each stage, without the hour by hour chart. Wrist temperature and daylight stay empty.</p>
+    </section>
+}

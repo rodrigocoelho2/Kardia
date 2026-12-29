@@ -14,7 +14,7 @@
     <meta name="request-verification-token" content="@antiforgeryToken" />
     <meta name="color-scheme" content="@(theme == "light" ? "light" : theme == "system" ? "dark light" : "dark")" />
     <title>@(string.IsNullOrEmpty(title) || title == "Kardia" ? "Kardia" : $"{title} · Kardia")</title>
-    <meta name="description" content="Kardia turns your Apple Watch data into recovery, sleep, strain and biological age. Self-hosted, on your phone and your computer." />
+    <meta name="description" content="Kardia turns your Apple Watch or Garmin data into recovery, sleep, strain and biological age. Self-hosted, on your phone and your computer." />
     <meta name="theme-color" content="@Sky.Top(scene, theme == "light")" data-theme-color />
     @if (theme == "system")
     {
