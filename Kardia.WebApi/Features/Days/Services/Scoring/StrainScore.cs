@@ -5,7 +5,7 @@ namespace Kardia.WebApi.Features.Days.Services.Scoring;
 
 /// <summary>The cardiovascular load of a stretch of heart rate.</summary>
 /// <param name="Trimp">The training impulse (Banister TRIMP).</param>
-/// <param name="ZoneSeconds">Seconds in zones 1–5 (50–60 %, 60–70 %, 70–80 %, 80–90 %, 90 %+ of your maximum).</param>
+/// <param name="ZoneSeconds">Seconds in zones 1–5 (50–60 %, 60–70 %, 70–80 %, 80–90 %, 90 %+ of your heart-rate reserve).</param>
 /// <param name="MaxBpm">The highest heart rate.</param>
 /// <param name="AvgBpm">The average heart rate.</param>
 /// <param name="Minutes">Minutes with a heart rate.</param>
@@ -51,13 +51,8 @@ internal static class StrainScore
             return HeartLoad.None;
         }
 
-        var (a, b) = sex switch
-        {
-            BiologicalSex.Male => (0.64, 1.92),
-            BiologicalSex.Female => (0.86, 1.67),
-            _ => (0.75, 1.795),
-        };
-        var reserve = Math.Max(20, maxBpm - restingBpm);
+        var (a, b) = Constants(sex);
+        var reserve = Reserve(restingBpm, maxBpm);
         var zones = new int[5];
         var trimp = 0.0;
         var weighted = 0.0;
@@ -75,8 +70,8 @@ internal static class StrainScore
             weighted += sample.Bpm * minutes;
             weight += minutes;
 
-            var share = sample.Bpm / maxBpm;
-            var zone = share switch
+            var hrr = (sample.Bpm - restingBpm) / reserve;
+            var zone = hrr switch
             {
                 >= 0.9 => 4,
                 >= 0.8 => 3,
@@ -90,7 +85,6 @@ internal static class StrainScore
                 zones[zone] += (int)Math.Round(minutes * 60);
             }
 
-            var hrr = (sample.Bpm - restingBpm) / reserve;
             if (hrr >= ReserveFloor)
             {
                 hrr = Math.Min(hrr, 1.1);
@@ -105,6 +99,41 @@ internal static class StrainScore
             weight > 0 ? (int)Math.Round(weighted / weight) : null,
             samples.Count);
     }
+
+    /// <summary>
+    /// Where a heart-rate zone starts (Karvonen): your resting heart rate plus 50, 60, 70, 80 or 90 % of the way to your
+    /// maximum, so the zones follow your fitness and not only your age.
+    /// </summary>
+    /// <param name="zone">The zone, 1–5.</param>
+    /// <param name="restingBpm">Resting heart rate.</param>
+    /// <param name="maxBpm">Maximum heart rate.</param>
+    /// <returns>The first heart rate of the zone.</returns>
+    public static int ZoneStart(int zone, double restingBpm, double maxBpm) =>
+        (int)Math.Ceiling(Math.Round(restingBpm + (0.4 + 0.1 * zone) * Reserve(restingBpm, maxBpm), 6));
+
+    /// <summary>
+    /// The minutes in the middle of zone 2 that take the day from one strain to another. The scale gets harder to climb,
+    /// so the same point costs more minutes later in the day.
+    /// </summary>
+    /// <param name="from">The strain now.</param>
+    /// <param name="to">The strain to reach.</param>
+    /// <param name="sex">For the TRIMP constants.</param>
+    /// <returns>The minutes.</returns>
+    public static double ZoneTwoMinutes(double from, double to, BiologicalSex sex)
+    {
+        static double Trimp(double strain) => -Scale * Math.Log(1 - Math.Clamp(strain, 0, 20.9) / Max);
+        var (a, b) = Constants(sex);
+        return Math.Max(0, Trimp(to) - Trimp(from)) / (0.65 * a * Math.Exp(b * 0.65));
+    }
+
+    private static double Reserve(double restingBpm, double maxBpm) => Math.Max(20, maxBpm - restingBpm);
+
+    private static (double A, double B) Constants(BiologicalSex sex) => sex switch
+    {
+        BiologicalSex.Male => (0.64, 1.92),
+        BiologicalSex.Female => (0.86, 1.67),
+        _ => (0.75, 1.795),
+    };
 
     /// <summary>
     /// Strain from a training impulse.

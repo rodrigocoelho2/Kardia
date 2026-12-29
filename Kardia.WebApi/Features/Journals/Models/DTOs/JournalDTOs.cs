@@ -51,6 +51,9 @@ public sealed class JournalImpactDTO
 
     /// <summary>Gets or sets the difference in recovery points (positive = it helps).</summary>
     public double Difference { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the difference is bigger than chance would give.</summary>
+    public bool Clear { get; set; }
 }
 
 /// <summary>Marks or unmarks a habit on a day.</summary>

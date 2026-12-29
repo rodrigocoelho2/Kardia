@@ -9,7 +9,7 @@ namespace Kardia.WebApi.Features.Plans.Services;
 
 /// <summary>
 /// The weekly plan (WHOOP's Weekly Plan): four targets for Monday to Sunday — nights on the sleep goal, nights in bed
-/// on time, minutes in heart-rate zone 2 or higher, and steps a day — with what your last four weeks suggest. Pure,
+/// on time, active minutes, and steps a day — with what your last four weeks suggest. Pure,
 /// unit-tested.
 /// </summary>
 internal static class WeeklyPlan
@@ -143,7 +143,7 @@ internal static class WeeklyPlan
         var bed = Count("bedtime", "In bed on time", setting.BedtimeNightsWeek, bedDays.Count(static day => day.Met == true), suggested.Bedtime, bedDays, left,
             "within 30 min of your usual bedtime");
 
-        // Zone 2+: minutes.
+        // Active minutes.
         var activeDays = dates.Select(date => new PlanDayDTO { Date = date, Future = date > last, Value = date > last ? null : Day(date) is { HasData: true } day ? DayService.ActiveMinutes(day) : null }).ToList();
         var activeDone = activeDays.Sum(static day => day.Value ?? 0);
         var activeTarget = Math.Max(0, (double)setting.ActiveMinutesWeek);
@@ -151,7 +151,7 @@ internal static class WeeklyPlan
         var active = new PlanGoalDTO
         {
             Key = "active",
-            Name = "Zone 2+ minutes",
+            Name = "Active minutes",
             Unit = "min",
             Target = activeTarget,
             Value = activeDone,

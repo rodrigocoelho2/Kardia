@@ -79,7 +79,7 @@ internal sealed class GlobalizationHelper : IGlobalizationHelper
         ["Key"] = "Kardia key",
         ["Body"] = "Export",
         ["SleepGoalPercent"] = "Sleep goal",
-        ["ActiveMinutesWeek"] = "Minutes in zone 2+ a week",
+        ["ActiveMinutesWeek"] = "Active minutes a week",
         ["StepsDay"] = "Daily steps",
         ["SleepNightsWeek"] = "Nights on the sleep goal",
         ["BedtimeNightsWeek"] = "Nights on time",

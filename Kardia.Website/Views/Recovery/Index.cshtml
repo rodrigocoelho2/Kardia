@@ -9,31 +9,36 @@
     var hrvs = day.HrvTrend.Where(static p => p.Value is not null).Select(static p => p.Value!.Value).ToList();
     var usual = day.Health.Signs.FirstOrDefault(static s => s.Key == "hrv" && s.High > s.Low);
 
-    // How far each number pushed the score: right of the middle helps, left costs. 1 is a big push.
+    // How far each number pushed the score, as the score itself counts it: right of the middle helps, left costs. 1 is a big push.
+    double Push(string key) => rec.Pushes.TryGetValue(key, out var push) ? push : 0;
     var rows = new List<(string Name, string Value, string Unit, double Push, string Text)>();
     if (rec.Hrv is { } hrv)
     {
-        rows.Add(("Heart rate variability", hrv.ToString("0", inv), "ms", rec.HrvBaseline > 0 ? Math.Log(hrv / rec.HrvBaseline) * 6 : 0, $"Your normal is {rec.HrvBaseline:0}. The biggest part of the score"));
+        rows.Add(("Heart rate variability", hrv.ToString("0", inv), "ms", Push("hrv"), $"Your normal is {rec.HrvBaseline:0}. The biggest part of the score: last night, and the trend of your week"));
     }
 
-    if (rec.RestingHeartRate is { } resting)
+    if (rec.SleepingHeartRate is { } sleeping)
     {
-        rows.Add(("Resting heart rate", resting.ToString("0", inv), "bpm", (rec.RestingBaseline - resting) * 0.24, $"Your normal is {rec.RestingBaseline:0}, lower is better" + (rec.RestingEstimated ? ". From last night, until Apple's arrives" : "")));
+        rows.Add(("Heart rate asleep", sleeping.ToString("0", inv), "bpm", Push("resting"), $"Your normal is {rec.SleepingBaseline:0}, lower is better"));
+    }
+    else if (rec.RestingHeartRate is { } resting)
+    {
+        rows.Add(("Resting heart rate", resting.ToString("0", inv), "bpm", Push("resting"), $"Your normal is {rec.RestingBaseline:0}, lower is better" + (rec.RestingEstimated ? ". From last night, until Apple's arrives" : "")));
     }
 
     if (rec.SleepPerformance is { } slept)
     {
-        rows.Add(("Sleep", slept.ToString(inv), "%", (slept - 85) / 22.0, "85% of what you need keeps it steady"));
+        rows.Add(("Sleep", slept.ToString(inv), "%", Push("sleep"), "Your sleep score. Around 85% keeps it steady"));
     }
 
     if (rec.RespiratoryRate is { } breaths)
     {
-        rows.Add(("Breathing", breaths.ToString("0.0", inv), "rpm", -Math.Max(0, Math.Abs(breaths - rec.RespiratoryBaseline) - 0.4), $"Your normal is {rec.RespiratoryBaseline.ToString("0.0", inv)}. A jump can mean you're coming down with something"));
+        rows.Add(("Breathing", breaths.ToString("0.0", inv), "rpm", Push("respiratory"), $"Your normal is {rec.RespiratoryBaseline.ToString("0.0", inv)}. A jump can mean you're coming down with something"));
     }
 
     if (rec.WristTemperatureChange is { } warmth)
     {
-        rows.Add(("Wrist temperature", Fmt.Signed(warmth, "", 1), "°C", -Math.Max(0, Math.Abs(warmth) - 0.25), "Against your normal while you slept"));
+        rows.Add(("Wrist temperature", Fmt.Signed(warmth, "", 1), "°C", Push("temperature"), "Against your normal while you slept"));
     }
 }
 
@@ -50,7 +55,7 @@ else
             <div class="card-head"><h2>What moved it</h2><span>against your normal</span></div>
             @if (rows.Count == 0)
             {
-                <p class="muted">Recovery compares last night's HRV, resting heart rate, breathing and sleep with your own 30-day normal.</p>
+                <p class="muted">Recovery compares last night's HRV, heart rate, breathing and sleep with your own 30-day normal.</p>
             }
             @for (var i = 0; i < rows.Count; i++)
             {

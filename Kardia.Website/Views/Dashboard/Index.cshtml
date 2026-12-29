@@ -20,7 +20,7 @@
     {
         ("Steps", "steps", "rec", strain.Steps, "", recent.Select(static d => d.Steps).ToList()),
         ("Calories", "strain", "str", strain.TotalKcal, "kcal", []),
-        ("Zone 2 and up", "heart", "rose", strain.ZoneMinutes.Skip(1).Sum(), "min", recent.Select(static d => d.Strain is null ? null : (double?)d.ActiveMinutes).ToList()),
+        ("Active minutes", "heart", "rose", strain.ActiveMinutes, "min", recent.Select(static d => d.Strain is null ? null : (double?)d.ActiveMinutes).ToList()),
         ("Daylight", "sun", "mid", day.Recent.LastOrDefault()?.DaylightMinutes, "min", recent.Select(static d => d.DaylightMinutes).ToList()),
     };
 }

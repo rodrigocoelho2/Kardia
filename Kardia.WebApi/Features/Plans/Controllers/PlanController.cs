@@ -11,7 +11,7 @@ using Swashbuckle.AspNetCore.Annotations;
 
 namespace Kardia.WebApi.Features.Plans.Controllers;
 
-/// <summary>The weekly plan: sleep, bedtime, zone 2+ minutes and steps for Monday to Sunday.</summary>
+/// <summary>The weekly plan: sleep, bedtime, active minutes and steps for Monday to Sunday.</summary>
 /// <param name="planService">Plan business logic.</param>
 [Authorize]
 [Route("plan")]

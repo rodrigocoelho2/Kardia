@@ -11,7 +11,8 @@
     var needs = new (string Name, int Minutes, string Css)[] { ("Base", sleep.NeedBaseMinutes, "slp"), ("Hard day before", sleep.NeedStrainMinutes, "str"), ("Catching up", sleep.NeedDebtMinutes, "mid") }.Where(static n => n.Minutes > 0).ToList();
     var week = day.Recent.TakeLast(7).ToList();
     var asleep = week.Where(static w => w.AsleepMinutes is not null).Select(static w => w.AsleepMinutes!.Value).ToList();
-    var scores = week.Where(static w => w.SleepPerformance is not null).Select(static w => w.SleepPerformance!.Value).ToList();
+    var shares = week.Where(static w => w.AsleepMinutes is not null && w.NeedMinutes > 0).Select(static w => Math.Min(100, w.AsleepMinutes!.Value * 100.0 / w.NeedMinutes)).ToList();
+    var made = new (string Name, int? Value)[] { ("Hours", sleep.HoursPercent), ("Regular", sleep.Consistency), ("Efficient", sleep.Efficiency), ("Calm heart", sleep.CalmPercent) }.Where(static m => m.Value is not null).ToList();
 
     // Seven nights on one clock: every bar starts when you went to bed, in minutes from noon.
     double Clocked(DateTime at) => (at.TimeOfDay.TotalMinutes + 720) % 1440;
@@ -48,6 +49,15 @@ else
                 }
             </div>
             <div class="facts"><span><b>@(sleep.Efficiency?.ToString(inv) ?? "–")%</b>efficiency</span><span><b>@Fmt.Duration(sleep.InBedMinutes)</b>in bed</span><span><b>@Fmt.One(sleep.RespiratoryRate)</b>breaths a minute</span></div>
+        </section>
+
+        <section class="card rise" id="sleep-score">
+            <div class="card-head"><h2>What made your score</h2><span>@(sleep.Performance?.ToString(inv) ?? "–")%</span></div>
+            @for (var i = 0; i < made.Count; i++)
+            {
+                <div class="zone f-slp"><span>@made[i].Name</span><span aria-hidden="true"><i style="width:@made[i].Value%;--i:@i"></i></span><b>@made[i].Value%</b></div>
+            }
+            <p class="muted">The hours you slept of the ones you needed count most. An irregular, broken or restless night takes off up to 30%.@(sleep.CalmPercent is null ? " Calm heart joins in after a few nights with heart rate." : "")</p>
         </section>
 
         @if (sleep.Bedtime is { } bedtime)
@@ -112,7 +122,7 @@ else
                     </div>
                 }
             </div>
-            <div class="facts"><span><b>@Fmt.Duration(asleep.Count > 0 ? (int)asleep.Average() : null)</b>average</span><span><b>@(scores.Count > 0 ? scores.Average().ToString("0", inv) : "–")%</b>of the need</span><span><b>@Fmt.Duration(sleep.DebtMinutes)</b>short last night</span></div>
+            <div class="facts"><span><b>@Fmt.Duration(asleep.Count > 0 ? (int)asleep.Average() : null)</b>average</span><span><b>@(shares.Count > 0 ? shares.Average().ToString("0", inv) : "–")%</b>of the need</span><span><b>@Fmt.Duration(sleep.DebtMinutes)</b>short last night</span></div>
         </section>
 
         <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Sleep, Model.IsToday ? null : Model.Date, "Explain my sleep")' />

@@ -73,10 +73,12 @@ internal sealed class AgeService(
         }
 
         var birth = DateOnly.FromDateTime(birthDate);
-        var latestVo2 = scores.Select(static day => day.Value(HealthMetric.Vo2Max)).LastOrDefault(static value => value is not null);
+
+        // The latest reading up to each day: the past must not borrow today's fitness.
+        double? Vo2At(DateOnly day) => scores.Where(score => score.Date <= day).Select(static score => score.Value(HealthMetric.Vo2Max)).LastOrDefault(static value => value is not null);
 
         AgeResult? At(DateOnly day) =>
-            BiologicalAge.Calculate(ProfileFacts.AgeOn(birth, day), facts.Sex, Window(scores, day), latestVo2, facts.HeightCm, facts.WeightKg);
+            BiologicalAge.Calculate(ProfileFacts.AgeOn(birth, day), facts.Sex, Window(scores, day), Vo2At(day), facts.HeightCm, facts.WeightKg);
 
         var now = At(today);
         if (now is null)

@@ -12,6 +12,12 @@ internal sealed record SleepNeed(int BaseMinutes, int StrainMinutes, int DebtMin
 {
     /// <summary>Gets the total need in minutes.</summary>
     public int TotalMinutes => BaseMinutes + StrainMinutes + DebtMinutes;
+
+    /// <summary>
+    /// Gets the need of the night on its own, without the catching up. Debt is counted from this one: counted from the
+    /// total, a debt would add to itself night after night.
+    /// </summary>
+    public int OwnMinutes => BaseMinutes + StrainMinutes;
 }
 
 /// <summary>One stretch of one stage.</summary>
@@ -23,7 +29,7 @@ internal sealed record SleepSegment(SleepStage Stage, DateTime Start, DateTime E
 /// <summary>
 /// Sleep: what a night needed (base need + the strain of the day before + recent sleep debt), how much of it you got
 /// (performance), how much of the time in bed you slept (efficiency), how regular your bed and wake times are
-/// (consistency), and when to go to bed tonight. Pure, unit-tested.
+/// (consistency), how calm your heart was, the score they make together, and when to go to bed tonight. Pure, unit-tested.
 /// </summary>
 internal static class SleepScore
 {
@@ -41,12 +47,12 @@ internal static class SleepScore
     /// </summary>
     /// <param name="baseMinutes">Your base need.</param>
     /// <param name="strainBefore">The strain of the day before the night.</param>
-    /// <param name="recentShortfalls">The shortfall (need minus sleep, never negative) of up to three nights before.</param>
+    /// <param name="recentGaps">How far each of up to three nights before was from its own need (negative = slept more, which pays debt back).</param>
     /// <returns>The need.</returns>
-    public static SleepNeed Need(int baseMinutes, double? strainBefore, IEnumerable<int> recentShortfalls)
+    public static SleepNeed Need(int baseMinutes, double? strainBefore, IEnumerable<int> recentGaps)
     {
         var strain = strainBefore is { } value && value > 8 ? (int)Math.Round(Math.Min(40, (value - 8) * MinutesPerStrainPoint)) : 0;
-        var debt = (int)Math.Round(Math.Min(45, recentShortfalls.Take(3).Sum(static minutes => Math.Max(0, minutes)) * DebtShare));
+        var debt = (int)Math.Round(Math.Clamp(recentGaps.Take(3).Sum() * DebtShare, 0, 45));
         return new SleepNeed(baseMinutes, strain, debt);
     }
 
@@ -66,7 +72,87 @@ internal static class SleepScore
     public static int AsleepMinutes(SleepNightRow night) => night.CoreMinutes + night.DeepMinutes + night.RemMinutes;
 
     /// <summary>
-    /// Sleep performance: the share of the need you slept, 0–100.
+    /// The sleep score: the share of the need you slept does the most, and an irregular, broken or restless night takes off
+    /// up to <see cref="QualityShare"/> of it. Good quality never makes up for a short night.
+    /// </summary>
+    /// <param name="hours">The share of the need slept, 0–100.</param>
+    /// <param name="consistency">Consistency, 0–100, when known.</param>
+    /// <param name="efficiency">Efficiency, 0–100, when known.</param>
+    /// <param name="calm">The share of the night with a calm heart, 0–100, when known.</param>
+    /// <returns>The score, 0–100.</returns>
+    public static int Score(int hours, int? consistency, int? efficiency, int? calm)
+    {
+        var parts = new (double Weight, int? Value)[] { (0.4, consistency), (0.3, efficiency), (0.3, calm) }.Where(static part => part.Value is not null).ToList();
+        var quality = parts.Count == 0 ? 1 : parts.Sum(static part => part.Weight * part.Value!.Value) / parts.Sum(static part => part.Weight) / 100;
+        return (int)Math.Clamp(Math.Round(hours * (1 - QualityShare + QualityShare * quality)), 0, 100);
+    }
+
+    /// <summary>The most a poor night takes off the score.</summary>
+    public const double QualityShare = 0.3;
+
+    /// <summary>
+    /// The share of the night your heart was restless: heart-rate readings more than a tenth of your reserve (about
+    /// 13 bpm) above your usual heart rate asleep. Alcohol, a late meal, a hard evening or a cold show up here.
+    /// </summary>
+    /// <param name="night">The night's heart-rate readings.</param>
+    /// <param name="usualAsleep">Your usual heart rate asleep.</param>
+    /// <param name="maxBpm">Your maximum heart rate.</param>
+    /// <returns>The share, 0–100.</returns>
+    public static double Restless(IReadOnlyCollection<HeartRateRow> night, double usualAsleep, double maxBpm)
+    {
+        var limit = usualAsleep + 0.1 * Math.Max(60, maxBpm - usualAsleep);
+        return night.Count == 0 ? 0 : Math.Round(night.Count(reading => reading.Bpm > limit) * 100.0 / night.Count, 1);
+    }
+
+    /// <summary>A gap between stages longer than this ends a stretch of sleep.</summary>
+    public static readonly TimeSpan LongestBreak = TimeSpan.FromHours(2);
+
+    /// <summary>
+    /// The night itself: when a row also holds sleep from hours later (going back to bed at 10:00, a long nap in the
+    /// afternoon), only the stretch with the most sleep. Otherwise the row as it is.
+    /// </summary>
+    /// <param name="night">The night as saved.</param>
+    /// <returns>The night's main stretch.</returns>
+    public static SleepNightRow MainStretch(SleepNightRow night)
+    {
+        var stretches = new List<List<SleepSegment>>();
+        foreach (var segment in Segments(night))
+        {
+            if (stretches.Count == 0 || segment.Start - stretches[^1][^1].End > LongestBreak)
+            {
+                stretches.Add([]);
+            }
+
+            stretches[^1].Add(segment);
+        }
+
+        if (stretches.Count < 2)
+        {
+            return night;
+        }
+
+        static double Asleep(List<SleepSegment> stretch) => stretch.Where(static s => s.Stage != SleepStage.Awake).Sum(static s => (s.End - s.Start).TotalMinutes);
+        var main = stretches.MaxBy(Asleep)!;
+
+        // The outer edges keep the time in bed before falling asleep and after waking up.
+        var start = main == stretches[0] && main[0].Start - night.BedStart <= LongestBreak ? night.BedStart : main[0].Start;
+        var end = main == stretches[^1] && night.BedEnd - main[^1].End <= LongestBreak ? night.BedEnd : main[^1].End;
+        short Minutes(SleepStage stage) => (short)main.Where(s => s.Stage == stage).Sum(static s => (s.End - s.Start).TotalMinutes);
+        return new SleepNightRow
+        {
+            NightDate = night.NightDate,
+            BedStart = start,
+            BedEnd = end,
+            AwakeMinutes = Minutes(SleepStage.Awake),
+            RemMinutes = Minutes(SleepStage.Rem),
+            CoreMinutes = Minutes(SleepStage.Core),
+            DeepMinutes = Minutes(SleepStage.Deep),
+            Stages = string.Join(';', main.Select(s => string.Create(CultureInfo.InvariantCulture, $"{(int)s.Stage},{(int)(s.Start - start).TotalMinutes},{(int)(s.End - start).TotalMinutes}"))),
+        };
+    }
+
+    /// <summary>
+    /// The share of the need you slept, 0–100.
     /// </summary>
     /// <param name="asleepMinutes">Minutes asleep.</param>
     /// <param name="needMinutes">The night's need.</param>

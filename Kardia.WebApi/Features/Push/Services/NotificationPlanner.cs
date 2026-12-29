@@ -59,7 +59,7 @@ internal static class NotificationPlanner
                 parts.Add($"RHR {rhr:0} bpm");
             }
 
-            parts.Add($"slept {Duration(day.Sleep.AsleepMinutes)}{(day.Sleep.Performance is { } p ? $" ({p}%)" : string.Empty)}");
+            parts.Add($"slept {Duration(day.Sleep.AsleepMinutes)}{(day.Sleep.HoursPercent is { } p ? $" ({p}% of your need)" : string.Empty)}");
             var body = string.Join(" · ", parts) + $". Strain target {F(recovery.TargetLow)}–{F(recovery.TargetHigh)}.";
             list.Add(new Notification($"morning:{date}", new PushMessage($"Recovery {score}% · {Zone(recovery.Zone)}", body, "/", "morning")));
         }

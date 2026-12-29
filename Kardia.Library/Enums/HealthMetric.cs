@@ -50,4 +50,10 @@ public enum HealthMetric
     /// Kardia. Stands in for Apple's resting heart rate when that hasn't arrived yet.
     /// </summary>
     SleepingHeartRate = 14,
+
+    /// <summary>
+    /// The share of the night (%) with a heart rate clearly above your usual one asleep, worked out by Kardia. Part of the
+    /// sleep score.
+    /// </summary>
+    SleepRestless = 15,
 }

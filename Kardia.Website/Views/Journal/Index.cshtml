@@ -56,7 +56,7 @@
         {
             <div class="empty" style="padding:24px 8px">
                 <span class="ico-chip slp">@Icons.Get("journal")</span>
-                <p>Nothing to compare yet. Each habit needs at least 3 mornings after a day with it and 3 without, with recovery on both.</p>
+                <p>Nothing to compare yet. Each habit needs at least 5 mornings after a day with it and 5 without, with recovery on both.</p>
             </div>
         }
         else
@@ -65,19 +65,19 @@
                 <span><i class="swatch" style="background:var(--rec)"></i>Higher recovery the next morning</span>
                 <span><i class="swatch" style="background:var(--str)"></i>Lower</span>
             </div>
-            @foreach (var impact in journal.Impacts.OrderBy(static i => i.Difference))
+            @foreach (var impact in journal.Impacts.OrderByDescending(static i => i.Clear).ThenBy(static i => i.Difference))
             {
                 var width = Math.Abs(impact.Difference) / maxPoints * 50;
-                <div class="impact">
+                <div class="impact" style="@(impact.Clear ? "" : "opacity:.78")">
                     <div>
                         <b>@impact.Name</b>
-                        <small>@impact.DaysWith @(impact.DaysWith == 1 ? "day" : "days") · @impact.RecoveryWith.ToString("0", inv)% with, @impact.RecoveryWithout.ToString("0", inv)% without</small>
+                        <small>@impact.DaysWith @(impact.DaysWith == 1 ? "day" : "days") · @impact.RecoveryWith.ToString("0", inv)% with, @impact.RecoveryWithout.ToString("0", inv)% without@(impact.Clear ? "" : ". Could be chance so far")</small>
                     </div>
                     <div class="diverge" aria-hidden="true">
                         @if (impact.Difference > 0) { <i class="minus" style="width:@(width.ToString("0.0", inv))%"></i> }
                         else if (impact.Difference < 0) { <i class="plus" style="width:@(width.ToString("0.0", inv))%"></i> }
                     </div>
-                    <span class="yrs @(impact.Difference > 0.5 ? "good-t" : impact.Difference < -0.5 ? "warn-t" : "dim")">@Fmt.Signed(impact.Difference, "", 0) pts</span>
+                    <span class="yrs @(!impact.Clear ? "dim" : impact.Difference > 0 ? "good-t" : "warn-t")">@Fmt.Signed(impact.Difference, "", 0) pts</span>
                 </div>
             }
         }

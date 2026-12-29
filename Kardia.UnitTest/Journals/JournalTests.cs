@@ -15,7 +15,8 @@ public sealed class JournalTests
 
         var alcohol = Assert.Single(journal.Impacts, i => i.Tag == JournalTag.Alcohol);
         Assert.True(alcohol.Difference < -5, $"alcohol {alcohol.Difference}");
-        Assert.True(alcohol.DaysWith >= 3);
+        Assert.True(alcohol.DaysWith >= 5);
+        Assert.True(alcohol.Clear);
     }
 
     [Fact]

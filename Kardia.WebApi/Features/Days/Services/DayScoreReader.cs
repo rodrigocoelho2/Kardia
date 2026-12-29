@@ -59,7 +59,7 @@ internal sealed class DayScoreReader(IHealthDataRepository healthDataRepository,
     {
         var start = from.AddDays(-DayScoreBuilder.History);
         var metrics = await _healthDataRepository.MetricsListAsync(userId, start, to);
-        var nights = await _healthDataRepository.SleepsListAsync(userId, start, to);
+        var nights = (await _healthDataRepository.SleepsListAsync(userId, start, to)).Select(SleepScore.MainStretch);
         var loads = await _healthDataRepository.LoadsListAsync(userId, start, to);
         return DayScoreBuilder.Build(from, to, facts, metrics, nights, loads);
     }

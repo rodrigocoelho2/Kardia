@@ -43,7 +43,7 @@
   The Recovery screen shows what moved it, each part against your normal, and 30 days of HRV.
 - **A coach that reads the numbers**: one headline and a few lines a day — how hard to go, how much sleep you owe,
   when to be in bed, and which habit has been costing you.
-- **Today on one screen**: the three rings, calories, steps, minutes in zone 2+, tonight's bedtime, the last 14 days of
+- **Today on one screen**: the three rings, calories, steps, active minutes, tonight's bedtime, the last 14 days of
   recovery against strain, the heart rate through the day, last night's stages and your vitals with sparklines.
 
 **Sleep**
@@ -63,7 +63,7 @@
 **Biological age**
 
 - **Your body against the calendar**: cardio fitness (VO₂ max), resting heart rate, HRV, sleep, sleep consistency,
-  steps, time in zone 2+ and BMI, each compared with what's typical for your age and sex, each worth years up or down.
+  steps, active minutes and BMI, each compared with what's typical for your age and sex, each worth years up or down.
 - **Pace of ageing** over the last three months (0.6× = ageing slower than the calendar), and six months of history.
 - It needs two weeks of data and moves slowly on purpose: one bad week can't swing it.
 
@@ -96,7 +96,7 @@
 **Weekly plan and sleep goal** (like WHOOP's)
 
 - Four targets for **Monday to Sunday**: nights on your sleep goal, nights **in bed on time** (within 30 minutes of
-  your usual bedtime), **zone 2+ minutes** and **steps a day** — progress day by day, what it takes from here, last
+  your usual bedtime), **active minutes** and **steps a day** — progress day by day, what it takes from here, last
   week's recap, and the targets your last four weeks suggest (one tap to take them).
 - **Sleep goal Peak 100 % · Perform 85 % · Get by 70 %**: tonight's bedtime is planned for it.
 - **Time in daylight** (Apple Watch, watchOS 10+) on the Sleep screen and in Trends, against 30 minutes a day: morning
@@ -105,7 +105,7 @@
 **Trends and reports**
 
 - **Trends** over 30 days, 90 days (with a 7-day average) or a year (weekly): recovery, HRV, resting heart rate, time
-  asleep, sleep performance, strain, zone 2+ minutes, steps, time in daylight and VO₂ max.
+  asleep, sleep performance, strain, active minutes, steps, time in daylight and VO₂ max.
 - A **recovery calendar**: every day of the month coloured green, yellow or red, with its strain, and the month's
   averages.
 - A **weekly and monthly performance assessment**: a 0–100 score (strain matched to recovery, sleep against need,
@@ -181,7 +181,7 @@
 </tr>
 <tr>
 <td width="50%"><b>Health Monitor</b><br><img src="docs/images/desktop-health.png" alt="Health Monitor: five overnight signs against your typical range, with 30 days of each"></td>
-<td width="50%"><b>Weekly plan</b><br><img src="docs/images/desktop-plan.png" alt="Weekly plan: sleep, bedtime, zone 2+ and steps for the week, suggested targets and last week"></td>
+<td width="50%"><b>Weekly plan</b><br><img src="docs/images/desktop-plan.png" alt="Weekly plan: sleep, bedtime, active minutes and steps for the week, suggested targets and last week"></td>
 </tr>
 <tr>
 <td width="50%"><b>Trends</b><br><img src="docs/images/desktop-trends.png" alt="Trends: 90 days of recovery, HRV, resting heart rate, sleep, strain, steps and VO2 max"></td>
@@ -347,7 +347,7 @@ KARDIA_AI_MODEL=llama3.1:8b
 
 Then an **AI coach** card appears on every screen (and **Analyse with AI** on Today), each with a report about that
 screen and that day. What's sent: the day's scores, the last 30 days as one line
-each (recovery, strain, hours asleep, bedtime, HRV, resting heart rate, steps, zone 2+ minutes, daylight), the day's
+each (recovery, strain, hours asleep, bedtime, HRV, resting heart rate, steps, active minutes, daylight), the day's
 stress and energy bank, workouts' heart-rate recovery, the Health Monitor, the
 cardio load, the weekly plan and the weekly assessment — no name, no account, no minute-by-minute heart rate. The
 report is kept until the WebApi restarts.
@@ -359,20 +359,21 @@ until then, typical values for adults).
 
 | Score | How |
 | --- | --- |
-| **Recovery** | z-scores against your baseline — HRV on a log scale (45%), resting heart rate (25%, lower is better), sleep performance (20%), respiratory rate (5%, only a clear change counts), wrist temperature (5%) — weighted and put through a logistic curve: `100 / (1 + e^(−1.3·(signal + 0.35)))`, 1–99. |
-| **Strain** | Banister TRIMP over the day's heart rate per minute (heart-rate reserve from your resting HR to your maximum — yours, or 208 − 0.7 × age), counted from 20% of the reserve, then `21 × (1 − e^(−TRIMP/118))`. Zones 1–5 at 50/60/70/80/90% of your maximum. |
+| **Recovery** | z-scores against your baseline — HRV on a log scale (45%: three quarters last night, one quarter the average of the last seven), heart rate asleep (25%, lower is better; final when you wake up, unlike Apple's resting heart rate, which is only used without it), the sleep score (20%), respiratory rate (5%, only a clear change counts), wrist temperature (5%) — weighted and put through a logistic curve: `100 / (1 + e^(−1.3·(signal + 0.35)))`, 1–99. |
+| **Strain** | Banister TRIMP over the day's heart rate per minute (heart-rate reserve from your resting HR, averaged over the two weeks before, to your maximum — yours, or 208 − 0.7 × age), counted from 20% of the reserve, then `21 × (1 − e^(−TRIMP/118))`. Zones 1–5 start at 50/60/70/80/90% of the same reserve (Karvonen). When your maximum changes, the whole history is worked out again. |
+| **Active minutes** | a minute in zone 1 counts once, from zone 2 up twice (like the WHO's 150 moderate or 75 vigorous minutes a week). |
 | **Strain target** | centred on `5.5 + 0.115 × recovery` (4–19), ± 1. |
-| **Sleep need** | base (7 h 30 or yours) + 4 min per strain point above 8 (max 40) + a quarter of the last three nights' shortfall (max 45). |
-| **Sleep** | performance = asleep / need; efficiency = asleep / in bed; consistency = 100 − 0.85 × the spread (in minutes) of your bed and wake times. Bedtime = your usual wake-up − need − 15 min to fall asleep. |
+| **Sleep need** | base (7 h 30 or yours) + 4 min per strain point above 8 (max 40) + a quarter of what the last three nights missed of their own base + strain, longer nights paying it back (max 45). |
+| **Sleep** | score = asleep / need × (0.7 + 0.3 × quality), quality = 40% consistency + 30% efficiency + 30% calm heart (the share of the night less than a tenth of your reserve above your usual heart rate asleep). The weights are Kardia's own. A night is its longest stretch of sleep: naps and sleep hours later never stretch it; efficiency = asleep / in bed; consistency = 100 − 0.85 × the spread (in minutes) of your bed and wake times. Bedtime = your usual wake-up − need − 15 min to fall asleep. |
 | **Biological age** | each factor adds or takes off years against the typical value for your age and sex (e.g. VO₂ max: 0.45 years per ml/kg/min, up to ±5), the total is damped (× 0.85) and capped at ±12 years. Pace compares now with 90 days ago. |
 | **Health Monitor** | each sign against your last 30 days: mean ± 1.5 standard deviations is your typical range (blood oxygen only counts when low); beyond 2.5 is far outside. Needs 7 nights of your own values. |
 | **Stress** | 10-minute blocks from waking up: share of the heart-rate reserve above resting, `(HR − rest) / (max − rest)`, mapped from 6% (0, calm) to 34% (3, high). Blocks overlapping a workout, with 150+ steps or above 40% of the reserve are movement and skipped, and so is the block after. |
 | **Energy bank** | starts at recovery (50 without one); every awake minute spends 0.03 (0.015 when calm), stress 0.015 × level more, moving 0.03 + 0.35 × the share of the reserve. |
-| **Heart-rate recovery** | the higher of the last two minutes of the workout minus the heart rate one and two minutes after the end (workouts ending above 110 bpm). |
-| **Cardio load** | mean daily TRIMP of the last 7 days ÷ that of the last 28 (needs 21 days with heart rate). Productive strain = the strain of 1.0–1.3 × your 28-day daily load. |
+| **Heart-rate recovery** | the higher of the last two minutes of the workout minus the heart rate exactly 60 and 120 seconds after the end, read between the minutes around it (workouts ending above 110 bpm). |
+| **Cardio load** | mean daily TRIMP of the last 7 days ÷ that of the last 28 (needs 21 days with heart rate; days without the Watch are left out, and today only counts once it raises the ratio). Productive strain = the strain of 1.0–1.3 × your 28-day daily load. |
 | **Weekly plan** | Monday to Sunday. Sleep: asleep ≥ goal % × the night's need. On time: in bed within 30 min of the median bedtime of the 14 nights before. Suggested targets: your last four weeks, one step up. |
 | **Assessment** | 40 % strain on target (within the day's target ± 1, finished days), 40 % sleep performance, 20 % sleep consistency. 85+ Peak, 70+ Strong, 55+ Fair. |
-| **Journal** | mean next-morning recovery after days with a habit vs without, once there are at least 3 of each in the last 90 days. |
+| **Journal** | mean next-morning recovery after days with a habit vs without, once there are at least 5 of each in the last 90 days. The coach only speaks of it when the difference passes Welch's t-test at 1%; the rest says it could be chance. |
 
 The formulas live in `Kardia.WebApi/Features/Days/Services/Scoring` and `Features/Ages/Services/BiologicalAge.cs`,
 each with its unit tests.

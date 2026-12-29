@@ -175,7 +175,22 @@ public sealed class RecoveryDTO
     /// <summary>Gets or sets the wrist temperature compared with your baseline (°C).</summary>
     public double? WristTemperatureChange { get; set; }
 
-    /// <summary>Gets or sets the sleep performance that went into it.</summary>
+    /// <summary>
+    /// Gets or sets last night's heart rate asleep when the score was worked out from it, or null when it came from the
+    /// resting heart rate.
+    /// </summary>
+    public double? SleepingHeartRate { get; set; }
+
+    /// <summary>Gets or sets your normal heart rate asleep.</summary>
+    public double SleepingBaseline { get; set; }
+
+    /// <summary>
+    /// Gets or sets what each input did to the score, by key (hrv, resting, sleep, respiratory, temperature): positive raised
+    /// it, about ±1 is a lot.
+    /// </summary>
+    public Dictionary<string, double> Pushes { get; set; } = [];
+
+    /// <summary>Gets or sets the sleep score that went into it.</summary>
     public int? SleepPerformance { get; set; }
 
     /// <summary>Gets or sets the strain range worth aiming for today.</summary>
@@ -191,8 +206,14 @@ public sealed class SleepDTO
     /// <summary>Gets or sets a value indicating whether there is a night.</summary>
     public bool HasNight { get; set; }
 
-    /// <summary>Gets or sets the share of the need slept (0–100).</summary>
+    /// <summary>Gets or sets the sleep score (0–100): hours against the need, regularity, efficiency and a calm heart.</summary>
     public int? Performance { get; set; }
+
+    /// <summary>Gets or sets the share of the need slept (0–100).</summary>
+    public int? HoursPercent { get; set; }
+
+    /// <summary>Gets or sets the share of the night with a calm heart (0–100), when the night had enough heart rate.</summary>
+    public int? CalmPercent { get; set; }
 
     /// <summary>Gets or sets the minutes asleep.</summary>
     public int AsleepMinutes { get; set; }
@@ -315,6 +336,12 @@ public sealed class StrainDTO
 
     /// <summary>Gets or sets the latest heart rate.</summary>
     public int? CurrentBpm { get; set; }
+
+    /// <summary>Gets or sets where zones 1–5 start, in bpm.</summary>
+    public List<int> ZoneStarts { get; set; } = [];
+
+    /// <summary>Gets or sets the active minutes (zone 1 counts once, zone 2 and up twice).</summary>
+    public int ActiveMinutes { get; set; }
 
     /// <summary>Gets or sets the minutes in heart-rate zones 1–5.</summary>
     public List<int> ZoneMinutes { get; set; } = [0, 0, 0, 0, 0];
@@ -440,7 +467,7 @@ public sealed class DaySummaryDTO
     /// <summary>Gets or sets the minutes spent in daylight (Apple Watch "Time in Daylight").</summary>
     public double? DaylightMinutes { get; set; }
 
-    /// <summary>Gets or sets the minutes in heart-rate zone 2 or higher.</summary>
+    /// <summary>Gets or sets the active minutes (zone 1 counts once, zone 2 and up twice).</summary>
     public int ActiveMinutes { get; set; }
 
     /// <summary>Gets or sets the sleep need of the night, in minutes.</summary>

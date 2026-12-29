@@ -113,6 +113,7 @@ internal sealed class JournalService(
                     RecoveryWith = impact.RecoveryWith,
                     RecoveryWithout = impact.RecoveryWithout,
                     Difference = impact.Difference,
+                    Clear = impact.Clear,
                 }).ToList(),
             DaysLogged = entries.Select(static entry => entry.DayDate.Date).Distinct().Count(),
         };

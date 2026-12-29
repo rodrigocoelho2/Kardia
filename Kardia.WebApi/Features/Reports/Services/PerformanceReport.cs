@@ -60,7 +60,7 @@ internal static class PerformanceReport
         }
 
         var upTo = scores.Where(score => score.Date <= to && score.Date <= today).ToList();
-        var cardio = upTo.Count > 0 ? CardioLoad.Of(upTo) : null;
+        var cardio = upTo.Count > 0 ? CardioLoad.Of(upTo, today) : null;
         var metrics = Metrics(current, previous);
         var report = new ReportDTO
         {
@@ -134,7 +134,7 @@ internal static class PerformanceReport
             Metric("sleep", "Sleep performance", "%", 0, true, 2, static days => Average(days, static d => d.SleepPerformance)),
             Metric("consistency", "Sleep consistency", "%", 0, true, 2, static days => Average(days, static d => d.SleepConsistency)),
             Metric("strain", "Strain", string.Empty, 1, true, 0.3, static days => Average(days, static d => d.Strain)),
-            Metric("active", "Zone 2+ minutes a day", "min", 0, true, 3, static days => days.Count(static d => d.Load is not null) == 0 ? null : days.Where(static d => d.Load is not null).Average(static d => (double)DayService.ActiveMinutes(d))),
+            Metric("active", "Active minutes a day", "min", 0, true, 3, static days => days.Count(static d => d.Load is not null) == 0 ? null : days.Where(static d => d.Load is not null).Average(static d => (double)DayService.ActiveMinutes(d))),
             Metric("steps", "Steps a day", "steps", 0, true, 250, static days => Average(days, static d => d.Value(HealthMetric.Steps))),
             Metric("vo2max", "VO₂ max", "ml/kg/min", 1, true, 0.2, static days => days.LastOrDefault(static d => d.Value(HealthMetric.Vo2Max) is not null)?.Value(HealthMetric.Vo2Max)),
         ];
@@ -156,7 +156,7 @@ internal static class PerformanceReport
             lines.Add($"Strain matched your recovery on {report.StrainOnTargetDays} of {report.StrainDays} days ({report.HighDays} green, {report.MediumDays} yellow, {report.LowDays} red).");
         }
 
-        if (M("asleep").Value is { } asleep && M("sleep").Value is { } performance)
+        if (M("asleep").Value is { } asleep && Average(current, static d => d.SleepHours) is { } performance)
         {
             var need = Average(current, static d => d.AsleepMinutes is null ? (int?)null : d.Need.TotalMinutes);
             lines.Add($"You slept {Duration(asleep)} a night, {performance:0}% of what you needed{(need is { } n ? $" ({Duration(n)})" : string.Empty)}.");

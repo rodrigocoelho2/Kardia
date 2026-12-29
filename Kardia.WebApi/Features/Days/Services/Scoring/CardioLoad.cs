@@ -13,7 +13,8 @@ internal sealed record CardioLoadResult(double? Ratio, CardioLoadStatus Status, 
 
 /// <summary>
 /// Cardio load: how the last week's heart load (Banister TRIMP, the same load strain is made of) compares with what
-/// your body is used to over four weeks. Below 0.8 you're detraining, 1.0–1.3 is productive, above 1.5 load jumped
+/// your body is used to over four weeks. Days without any heart rate (the Watch stayed off) are left out of both
+/// averages, and today only counts once it raises the load: it isn't over yet. Below 0.8 you're detraining, 1.0–1.3 is productive, above 1.5 load jumped
 /// too fast. Pure, unit-tested.
 /// </summary>
 internal static class CardioLoad
@@ -27,19 +28,35 @@ internal static class CardioLoad
     /// <summary>Days with heart data the chronic window needs.</summary>
     public const int MinimumDays = 21;
 
+    /// <summary>Days with heart data the acute window needs.</summary>
+    public const int MinimumAcuteDays = 4;
+
     /// <summary>
     /// Works out the cardio load on the last day of a list.
     /// </summary>
     /// <param name="scores">Scored days, oldest first, ending on the day.</param>
+    /// <param name="today">Today: when it is the last day, its load so far only counts if it raises the ratio.</param>
     /// <returns>The load.</returns>
-    public static CardioLoadResult Of(IReadOnlyList<DayScore> scores)
+    public static CardioLoadResult Of(IReadOnlyList<DayScore> scores, DateOnly? today = null)
+    {
+        if (scores.Count > 1 && scores[^1].Date == today)
+        {
+            var finished = Finished(scores.Take(scores.Count - 1).ToList());
+            var soFar = Finished(scores);
+            return finished.Ratio is null || soFar.Ratio > finished.Ratio ? soFar : finished;
+        }
+
+        return Finished(scores);
+    }
+
+    private static CardioLoadResult Finished(IReadOnlyList<DayScore> scores)
     {
         var chronicDays = scores.TakeLast(ChronicDays).ToList();
         var withData = chronicDays.Count(static day => day.Load is not null);
-        double Trimp(DayScore day) => day.Load is { } load ? (double)load.Trimp : 0;
-        var acute = scores.TakeLast(AcuteDays).Sum(Trimp) / AcuteDays;
-        var chronic = chronicDays.Sum(Trimp) / ChronicDays;
-        if (withData < MinimumDays || chronic <= 0.5)
+        static double Mean(IEnumerable<DayScore> days) => days.Where(static day => day.Load is not null).Select(static day => (double)day.Load!.Trimp).DefaultIfEmpty(0).Average();
+        var acute = Mean(scores.TakeLast(AcuteDays));
+        var chronic = Mean(chronicDays);
+        if (withData < MinimumDays || scores.TakeLast(AcuteDays).Count(static day => day.Load is not null) < MinimumAcuteDays || chronic <= 0.5)
         {
             return new CardioLoadResult(null, CardioLoadStatus.None, Math.Round(acute, 1), Math.Round(chronic, 1), null, null);
         }

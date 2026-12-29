@@ -109,7 +109,7 @@ internal sealed class DayService(
         var impact = JournalImpacts.Calculate(journal.Select(static entry => (DateOnly.FromDateTime(entry.DayDate), entry.Tag)), scores).FirstOrDefault();
 
         // Tonight: the need after today's strain and the recent shortfalls, and when to be in bed for the usual wake-up time.
-        var tonight = SleepScore.Need(facts.SleepNeedMinutes, score.Strain, scores.TakeLast(3).Reverse().Select(static s => s.ShortfallMinutes));
+        var tonight = SleepScore.Need(facts.SleepNeedMinutes, score.Strain, scores.TakeLast(3).Reverse().Select(static s => s.GapMinutes));
         var nights = scores.Where(static s => s.Night is not null).Select(static s => s.Night!).TakeLast(7).ToList();
         var setting = await _settingRepository.GetAsync(id) ?? UserSetting.Defaults;
         var tonightGoal = SleepScore.Goal(tonight.TotalMinutes, setting.SleepGoalPercent);
@@ -130,13 +130,13 @@ internal sealed class DayService(
             HeartRates = Curve(samples),
             Recent = scores.TakeLast(14).Select(Summary).ToList(),
             Health = Health(score),
-            CardioLoad = Cardio(scores),
+            CardioLoad = Cardio(scores, isToday ? today : null),
             HrvTrend = scores.TakeLast(30).Select(static s => new TrendPointDTO { Date = s.Date, Value = s.Value(HealthMetric.Hrv) }).ToList(),
-            Coach = CoachWriter.Write(new CoachContext(score, recent, isToday, now, tonight, bedtime?.Bedtime, impact)),
+            Coach = CoachWriter.Write(new CoachContext(score, recent, isToday, now, tonight, bedtime?.Bedtime, impact) { Sex = facts.Sex }),
         };
-        var stress = DayStress.Compute(day, samples, steps, workouts, score.Night?.BedEnd, score.Value(HealthMetric.RestingHeartRate) ?? score.RestingBaseline.Mean,
+        var stress = DayStress.Compute(day, samples, steps, workouts, score.Night?.BedEnd, score.RestingReference,
             facts.MaxHeartRate, score.Recovery.Score, isToday ? now : null);
-        dto.Stress = Stress(stress, score.Value(HealthMetric.RestingHeartRate) ?? score.RestingBaseline.Mean);
+        dto.Stress = Stress(stress, score.RestingReference);
         dto.Energy = Energy(stress);
         return ServiceApiResponse<DayDTO>.Success(dto);
     }
@@ -235,15 +235,16 @@ internal sealed class DayService(
 
     /// <summary>The cardio load on the last day of a list, with the ratio of the 8 weeks before.</summary>
     /// <param name="scores">Scored days, oldest first.</param>
+    /// <param name="today">Today, when the last day is still going.</param>
     /// <returns>The load.</returns>
-    internal static CardioLoadDTO Cardio(IReadOnlyList<DayScore> scores)
+    internal static CardioLoadDTO Cardio(IReadOnlyList<DayScore> scores, DateOnly? today = null)
     {
-        var load = CardioLoad.Of(scores);
+        var load = CardioLoad.Of(scores, today);
         var history = new List<TrendPointDTO>();
         for (var end = Math.Max(CardioLoad.ChronicDays, scores.Count - 56); end <= scores.Count; end++)
         {
             var window = scores.Take(end).ToList();
-            history.Add(new TrendPointDTO { Date = window[^1].Date, Value = CardioLoad.Of(window).Ratio });
+            history.Add(new TrendPointDTO { Date = window[^1].Date, Value = CardioLoad.Of(window, today).Ratio });
         }
 
         return new CardioLoadDTO
@@ -259,11 +260,10 @@ internal sealed class DayService(
         };
     }
 
-    /// <summary>The minutes in heart-rate zone 2 or higher of a day.</summary>
+    /// <summary>The active minutes of a day.</summary>
     /// <param name="score">The day.</param>
     /// <returns>The minutes.</returns>
-    internal static int ActiveMinutes(DayScore score) => (int)Math.Round((score.Load?.ZoneSeconds ?? string.Empty)
-        .Split(',').Skip(1).Sum(static part => int.TryParse(part, out var seconds) ? seconds : 0) / 60.0);
+    internal static int ActiveMinutes(DayScore score) => score.ActiveMinutes;
 
     private static RecoveryDTO Recovery(DayScore score) => new()
     {
@@ -280,6 +280,9 @@ internal sealed class DayService(
         WristTemperatureChange = score.TemperatureBaseline.Count >= 4 && score.Value(HealthMetric.WristTemperature) is { } temperature
             ? Math.Round(temperature - score.TemperatureBaseline.Mean, 1)
             : null,
+        SleepingHeartRate = Round(score.RecoveryHeartRate, 0),
+        SleepingBaseline = Math.Round(score.SleepingBaseline.Mean, 0),
+        Pushes = score.Recovery.Parts.ToDictionary(static part => part.Key, static part => Math.Round(part.Push * 2, 2)),
         SleepPerformance = score.SleepPerformance,
         TargetLow = score.Target.Low,
         TargetHigh = score.Target.High,
@@ -291,6 +294,8 @@ internal sealed class DayService(
         {
             HasNight = score.Night is not null,
             Performance = score.SleepPerformance,
+            HoursPercent = score.SleepHours,
+            CalmPercent = score.SleepCalm,
             NeedMinutes = score.Need.TotalMinutes,
             NeedBaseMinutes = score.Need.BaseMinutes,
             NeedStrainMinutes = score.Need.StrainMinutes,
@@ -374,7 +379,7 @@ internal sealed class DayService(
             ?? (StrainScore.RestingCalories(score.Value(HealthMetric.BodyMass) ?? facts.WeightKg, facts.HeightCm, facts.Age, facts.Sex) is { } perDay
                 ? perDay * (now is { } clock ? clock.TimeOfDay.TotalHours / 24 : 1)
                 : null);
-        var rest = score.Value(HealthMetric.RestingHeartRate) ?? score.RestingBaseline.Mean;
+        var rest = score.RestingReference;
 
         return new StrainDTO
         {
@@ -389,6 +394,8 @@ internal sealed class DayService(
             MinBpm = samples.Count > 0 ? samples.Min(static s => (int)s.Bpm) : null,
             CurrentBpm = samples.Count > 0 ? samples[^1].Bpm : null,
             ZoneMinutes = zones.Take(5).ToList(),
+            ZoneStarts = Enumerable.Range(1, 5).Select(zone => StrainScore.ZoneStart(zone, rest, facts.MaxHeartRate)).ToList(),
+            ActiveMinutes = score.ActiveMinutes,
             MaxHeartRate = facts.MaxHeartRate,
             Workouts = workouts.Select(workout =>
             {

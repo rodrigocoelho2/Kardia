@@ -10,8 +10,9 @@ namespace Kardia.WebApi.Features.Days.Services;
 
 /// <summary>
 /// Works out each day's cardiovascular load (dbo.DayLoad) from its heart-rate minutes, so the screens never have to
-/// read a whole day of heart rate to show strain, and the heart-rate recovery of the days' workouts. Runs after every sync
-/// for the days it touched.
+/// read a whole day of heart rate to show strain, the heart-rate recovery of the days' workouts, and each night's heart rate
+/// asleep and restless share. Runs after every sync for the days it touched, and for every day when the formulas or your
+/// maximum heart rate change (<see cref="ScoreRebuilder"/>).
 /// </summary>
 internal interface IDayLoadService
 {
@@ -32,6 +33,9 @@ internal interface IDayLoadService
 /// <param name="clock">The app's clock.</param>
 internal sealed class DayLoadService(IHealthDataRepository healthDataRepository, IProfileRepository profileRepository, IAppClock clock) : IDayLoadService
 {
+    /// <summary>The version of the formulas. Raise it when a stored number would come out different.</summary>
+    public const byte Method = 2;
+
     private readonly IHealthDataRepository _healthDataRepository = healthDataRepository;
     private readonly IProfileRepository _profileRepository = profileRepository;
     private readonly IAppClock _clock = clock;
@@ -46,9 +50,14 @@ internal sealed class DayLoadService(IHealthDataRepository healthDataRepository,
         }
 
         var facts = ProfileFacts.From(await _profileRepository.GetAsync(userId), _clock.Today);
-        var metrics = await _healthDataRepository.MetricsListAsync(userId, list[0].AddDays(-Baseline.Days), list[^1]);
-        var resting = metrics.Where(static row => row.Metric == (int)HealthMetric.RestingHeartRate)
-            .ToDictionary(static row => DateOnly.FromDateTime(row.DayDate), static row => (double)row.Value);
+        var metrics = await _healthDataRepository.MetricsListAsync(userId, list[0].AddDays(-(Baseline.Days + DayScoreBuilder.RestingDays)), list[^1]);
+        var values = metrics.Where(static row => row.Metric is (int)HealthMetric.RestingHeartRate or (int)HealthMetric.SleepingHeartRate)
+            .GroupBy(static row => DateOnly.FromDateTime(row.DayDate))
+            .ToDictionary(static group => group.Key, static group => group.ToDictionary(static row => (HealthMetric)row.Metric, static row => (double)row.Value));
+
+        // The nights first: the heart rate asleep stands in for a missing resting heart rate below.
+        await NightsAsync(userId, list[0], list[^1], values, facts.MaxHeartRate);
+        DayScoreBuilder.EstimateResting(values);
 
         var loads = new List<DayLoadRow>();
         var recoveries = new List<WorkoutRow>();
@@ -72,8 +81,7 @@ internal sealed class DayLoadService(IHealthDataRepository healthDataRepository,
                 continue;
             }
 
-            var rest = resting.TryGetValue(day, out var value) ? value
-                : resting.Where(pair => pair.Key < day && pair.Key >= day.AddDays(-Baseline.Days)).Select(static pair => pair.Value).DefaultIfEmpty(60).Average();
+            var rest = DayScoreBuilder.RestingReference(values, day);
             var load = StrainScore.Load(samples, rest, facts.MaxHeartRate, facts.Sex);
             loads.Add(new DayLoadRow
             {
@@ -83,29 +91,54 @@ internal sealed class DayLoadService(IHealthDataRepository healthDataRepository,
                 MaxBpm = load.MaxBpm is { } max ? (short)max : null,
                 AvgBpm = load.AvgBpm is { } avg ? (short)avg : null,
                 Minutes = (short)Math.Min(short.MaxValue, load.Minutes),
+                Method = Method,
             });
-        }
-
-        // The heart rate asleep (stands in for Apple's resting heart rate when that hasn't arrived yet).
-        var asleep = new List<DailyMetricRow>();
-        foreach (var night in await _healthDataRepository.SleepsListAsync(userId, list[0], list[^1]))
-        {
-            var minutes = await _healthDataRepository.HeartRatesListAsync(userId, night.BedStart, night.BedEnd);
-            if (SleepingHeartRate(minutes) is { } bpm)
-            {
-                asleep.Add(new DailyMetricRow { DayDate = night.NightDate.Date, Metric = (int)HealthMetric.SleepingHeartRate, Value = (decimal)bpm });
-            }
-        }
-
-        if (asleep.Count > 0)
-        {
-            await _healthDataRepository.MetricsSaveAsync(userId, asleep);
         }
 
         await _healthDataRepository.LoadsSaveAsync(userId, loads);
         await _healthDataRepository.WorkoutsRecoverySaveAsync(userId, recoveries);
         DataVersion.Bump(userId);
         return loads;
+    }
+
+    /// <summary>
+    /// Works out each night's heart rate asleep and how restless your heart was against your usual (the 30 days before).
+    /// </summary>
+    private async Task NightsAsync(Guid userId, DateOnly from, DateOnly to, Dictionary<DateOnly, Dictionary<HealthMetric, double>> values, int maxBpm)
+    {
+        var rows = new List<DailyMetricRow>();
+        foreach (var night in (await _healthDataRepository.SleepsListAsync(userId, from, to)).Select(SleepScore.MainStretch).OrderBy(static night => night.NightDate))
+        {
+            var minutes = await _healthDataRepository.HeartRatesListAsync(userId, night.BedStart, night.BedEnd);
+            if (SleepingHeartRate(minutes) is not { } bpm)
+            {
+                continue;
+            }
+
+            var day = DateOnly.FromDateTime(night.NightDate);
+            if (!values.TryGetValue(day, out var known))
+            {
+                known = [];
+                values[day] = known;
+            }
+
+            known[HealthMetric.SleepingHeartRate] = bpm;
+            rows.Add(new DailyMetricRow { DayDate = night.NightDate.Date, Metric = (int)HealthMetric.SleepingHeartRate, Value = (decimal)bpm });
+
+            var usual = Enumerable.Range(1, Baseline.Days)
+                .Select(back => values.TryGetValue(day.AddDays(-back), out var before) && before.TryGetValue(HealthMetric.SleepingHeartRate, out var value) ? value : (double?)null)
+                .Where(static value => value is not null)
+                .ToList();
+            if (usual.Count >= 4)
+            {
+                rows.Add(new DailyMetricRow { DayDate = night.NightDate.Date, Metric = (int)HealthMetric.SleepRestless, Value = (decimal)SleepScore.Restless(minutes, usual.Average()!.Value, maxBpm) });
+            }
+        }
+
+        if (rows.Count > 0)
+        {
+            await _healthDataRepository.MetricsSaveAsync(userId, rows);
+        }
     }
 
     /// <summary>

@@ -106,7 +106,8 @@ public sealed class StressTests
             new() { MinuteAt = new DateTime(2026, 10, 16, 9, 10, 0), Bpm = 118 },
         };
 
-        Assert.Equal((29, 47), ((int, int))(DayStress.Recovery(samples, run) is var (one, two) ? (one!.Value, two!.Value) : default));
+        // 60 and 120 seconds after 9:08:20 fall between two minutes: 140 and 121 bpm.
+        Assert.Equal((25, 44), ((int, int))(DayStress.Recovery(samples, run) is var (one, two) ? (one!.Value, two!.Value) : default));
         Assert.Equal((null, null), DayStress.Recovery(samples.Take(2).ToList(), run));
     }
 
@@ -158,7 +159,7 @@ public sealed class StressTests
         var user = Guid.Parse(await app.CreateUserAsync());
         var run = new WorkoutRow { StartedAt = new DateTime(2026, 10, 16, 8, 30, 0), EndedAt = new DateTime(2026, 10, 16, 9, 0, 0), Kind = "Outdoor Run" };
         await app.Health.WorkoutsSaveAsync(user, [run]);
-        await app.Health.HeartRatesSaveAsync(user, [.. Minutes(new DateTime(2026, 10, 16, 8, 30, 0), 31, 160), new HeartRateRow { MinuteAt = new DateTime(2026, 10, 16, 9, 1, 0), Bpm = 135 }, new HeartRateRow { MinuteAt = new DateTime(2026, 10, 16, 9, 2, 0), Bpm = 120 }]);
+        await app.Health.HeartRatesSaveAsync(user, [.. Minutes(new DateTime(2026, 10, 16, 8, 30, 0), 30, 160), new HeartRateRow { MinuteAt = new DateTime(2026, 10, 16, 9, 0, 0), Bpm = 145 }, new HeartRateRow { MinuteAt = new DateTime(2026, 10, 16, 9, 1, 0), Bpm = 125 }, new HeartRateRow { MinuteAt = new DateTime(2026, 10, 16, 9, 2, 0), Bpm = 115 }]);
 
         await app.DayLoads.RecomputeAsync(user, [Day]);
 

@@ -103,12 +103,12 @@ internal static class BiologicalAge
         factors.Add(new AgeFactor("steps", "Daily steps", Round(steps, 0), "steps", 7500,
             steps is { } st ? Math.Clamp(-(st - 7500) / 1000 * 0.3, -1.5, 2) : 0));
 
-        // Time with the heart rate in zone 2 or higher, per week.
-        var zoneMinutes = days.Where(static day => day.Load is not null)
-            .Sum(static day => day.Load!.ZoneSeconds.Split(',').Skip(1).Sum(static part => int.TryParse(part, out var seconds) ? seconds : 0)) / 60.0;
+        // Active minutes per week, counted like the WHO does (vigorous minutes count twice).
+        var activeMinutes = (double)days.Where(static day => day.Load is not null)
+            .Sum(static day => day.ActiveMinutes);
         var loadDays = days.Count(static day => day.Load is not null);
-        double? weekly = loadDays >= 7 ? zoneMinutes / loadDays * 7 : null;
-        factors.Add(new AgeFactor("training", "Time in zone 2+", Round(weekly, 0), "min a week", 150,
+        double? weekly = loadDays >= 7 ? activeMinutes / loadDays * 7 : null;
+        factors.Add(new AgeFactor("training", "Active minutes", Round(weekly, 0), "min a week", 150,
             weekly is { } w ? Math.Clamp(-(w - 150) / 60 * 0.4, -1.5, 2) : 0));
 
         // Body mass index, when height and weight are known.

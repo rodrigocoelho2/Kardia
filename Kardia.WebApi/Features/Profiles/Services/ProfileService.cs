@@ -3,6 +3,7 @@ using Kardia.Library.Services;
 using Kardia.Library.Validation;
 using Kardia.WebApi.Extensions.Globalization;
 using Kardia.WebApi.Extensions.Time;
+using Kardia.WebApi.Features.Days.Services;
 using Kardia.WebApi.Features.Profiles.Models.DTOs;
 using Kardia.WebApi.Features.Profiles.Models.Entities;
 using Kardia.WebApi.Features.Profiles.Repositories;
@@ -17,11 +18,13 @@ namespace Kardia.WebApi.Features.Profiles.Services;
 /// <param name="userRepository">Accounts (the profile's owner must exist).</param>
 /// <param name="globalizationHelper">Messages.</param>
 /// <param name="clock">The app's clock.</param>
+/// <param name="scoreRebuilder">Works out the history again when the maximum heart rate behind it changes.</param>
 internal sealed class ProfileService(
     IProfileRepository profileRepository,
     IUserRepository userRepository,
     IGlobalizationHelper globalizationHelper,
-    IAppClock clock) : IProfileService
+    IAppClock clock,
+    IScoreRebuilder scoreRebuilder) : IProfileService
 {
     private readonly IProfileRepository _profileRepository = profileRepository;
     private readonly IUserRepository _userRepository = userRepository;
@@ -72,7 +75,16 @@ internal sealed class ProfileService(
             MaxHeartRate = item.MaxHeartRate is { } max ? (short)max : null,
             SleepNeedMinutes = item.SleepNeedMinutes is { } need ? (short)need : null,
         };
+        var before = ProfileFacts.From(await _profileRepository.GetAsync(id), today);
         await _profileRepository.SaveAsync(id, profile);
+
+        // Strain and zones are stored per day: with another maximum (or sex) the whole history is worked out again.
+        var after = ProfileFacts.From(profile, today);
+        if (before.MaxHeartRate != after.MaxHeartRate || before.Sex != after.Sex)
+        {
+            scoreRebuilder.Queue(id);
+        }
+
         return ServiceApiResponse<ProfileDTO>.Success(ToDTO(id, profile));
     }
 

@@ -77,7 +77,7 @@ public sealed class SettingController(KardiaClient apiClient, IOptions<WebsiteOp
 
     /// <summary>Saves the goals: sleep goal and the weekly plan targets.</summary>
     /// <param name="sleepGoalPercent">100, 85 or 70.</param>
-    /// <param name="activeMinutesWeek">Zone 2+ minutes a week.</param>
+    /// <param name="activeMinutesWeek">Active minutes a week.</param>
     /// <param name="stepsDay">Steps a day.</param>
     /// <param name="sleepNightsWeek">Nights a week on the sleep goal.</param>
     /// <param name="bedtimeNightsWeek">Nights a week in bed on time.</param>

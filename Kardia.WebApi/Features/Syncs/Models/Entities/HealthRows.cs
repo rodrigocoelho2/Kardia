@@ -141,6 +141,12 @@ public sealed class DayLoadRow
     /// <summary>Gets or sets the day's average heart rate.</summary>
     public short? AvgBpm { get; set; }
 
+    /// <summary>
+    /// Gets or sets the version of the formulas the row was worked out with (<see cref="Days.Services.DayLoadService.Method"/>);
+    /// older rows are worked out again when Kardia starts.
+    /// </summary>
+    public byte Method { get; set; }
+
     /// <summary>Gets or sets how many minutes had a heart rate (how long the Watch was worn, roughly).</summary>
     public short Minutes { get; set; }
 }

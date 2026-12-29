@@ -8,6 +8,7 @@ using Kardia.Library.Services;
 using Kardia.WebApi.Extensions.Globalization;
 using Kardia.WebApi.Extensions.Time;
 using Kardia.WebApi.Features.Days.Services;
+using Kardia.WebApi.Features.Days.Services.Scoring;
 using Kardia.WebApi.Features.Syncs.Models.DTOs;
 using Kardia.WebApi.Features.Syncs.Models.Entities;
 using Kardia.WebApi.Features.Syncs.Repositories;
@@ -270,7 +271,7 @@ internal sealed class SyncService(
             return;
         }
 
-        var nights = await _healthDataRepository.SleepsListAsync(id, days[0], days[^1]);
+        var nights = (await _healthDataRepository.SleepsListAsync(id, days[0], days[^1])).Select(SleepScore.MainStretch).ToList();
         var samples = await _healthDataRepository.SamplesListAsync(id, days[0].AddDays(-1).ToDateTime(new TimeOnly(12, 0)), days[^1].AddDays(1).ToDateTime(TimeOnly.MinValue));
         var rows = NightlyVitals.Compute(days, nights, samples);
 

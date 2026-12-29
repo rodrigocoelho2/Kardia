@@ -14,7 +14,11 @@ namespace Kardia.WebApi.Features.Days.Services;
 /// <param name="TonightNeed">Tonight's sleep need.</param>
 /// <param name="Bedtime">Tonight's bedtime, when known.</param>
 /// <param name="Impact">The journal habit with the biggest effect, when there is one.</param>
-internal sealed record CoachContext(DayScore Day, IReadOnlyList<DayScore> Recent, bool IsToday, DateTime Now, SleepNeed TonightNeed, DateTime? Bedtime, JournalImpact? Impact);
+internal sealed record CoachContext(DayScore Day, IReadOnlyList<DayScore> Recent, bool IsToday, DateTime Now, SleepNeed TonightNeed, DateTime? Bedtime, JournalImpact? Impact)
+{
+    /// <summary>Gets the sex, for the minutes a strain point takes.</summary>
+    public BiologicalSex Sex { get; init; }
+}
 
 /// <summary>
 /// The coach: a few plain-language tips from the day's numbers — what recovery means for training, sleep debt and
@@ -60,7 +64,7 @@ internal static class CoachWriter
         {
             if (strain < low - 0.3)
             {
-                var minutes = (int)Math.Round(Math.Clamp((low - strain) * 12, 10, 60) / 5) * 5;
+                var minutes = (int)Math.Round(Math.Clamp(StrainScore.ZoneTwoMinutes(strain, low, context.Sex), 10, 180) / 5) * 5;
                 tips.Add(Tip(CoachArea.Strain, CoachTone.Neutral, $"{F(low - strain)} to your target",
                     $"About {minutes} minutes in zone 2 (an easy run or ride) would take you from {F(strain)} into your target of {F(low)}–{F(high)}."));
             }
@@ -73,16 +77,16 @@ internal static class CoachWriter
 
         // Sleep debt and tonight.
         var need = context.TonightNeed;
-        var shortfall = context.Recent.TakeLast(2).Sum(static score => score.ShortfallMinutes) + day.ShortfallMinutes;
+        var shortfall = Math.Max(0, context.Recent.TakeLast(2).Sum(static score => score.GapMinutes) + day.GapMinutes);
         if (context.Bedtime is { } bedtime && context.IsToday)
         {
             tips.Add(need.DebtMinutes >= 20
-                ? Tip(CoachArea.Sleep, need.DebtMinutes >= 45 ? CoachTone.Caution : CoachTone.Neutral, "Pay back your sleep",
+                ? Tip(CoachArea.Sleep, need.DebtMinutes >= 40 ? CoachTone.Caution : CoachTone.Neutral, "Pay back your sleep",
                     $"Your last three nights came up {Duration(shortfall)} short. Tonight you need {Duration(need.TotalMinutes)}, {need.DebtMinutes} min of it to catch up: be in bed by {bedtime:HH:mm}.")
                 : Tip(CoachArea.Sleep, CoachTone.Neutral, $"Bed by {bedtime:HH:mm}",
                     $"To wake up fully recovered you'll need {Duration(need.TotalMinutes)} tonight{(need.StrainMinutes > 0 ? $", {need.StrainMinutes} min more than usual after today's strain" : string.Empty)}."));
         }
-        else if (day.SleepPerformance is >= 95)
+        else if (day.SleepHours is >= 95)
         {
             tips.Add(Tip(CoachArea.Sleep, CoachTone.Good, "Fully rested", "You slept everything you needed that night."));
         }
@@ -105,12 +109,12 @@ internal static class CoachWriter
         }
 
         // The journal habit that matters most.
-        if (context.Impact is { } impact && Math.Abs(impact.Difference) >= 4)
+        if (context.Impact is { Clear: true } impact && Math.Abs(impact.Difference) >= 4)
         {
             var name = JournalText.Name(impact.Tag);
             tips.Add(impact.Difference < 0
-                ? Tip(CoachArea.Journal, CoachTone.Caution, $"{name} costs you", $"After days with {name.ToLowerInvariant()}, your recovery is {-impact.Difference:0} points lower on average ({impact.DaysWith} days logged).")
-                : Tip(CoachArea.Journal, CoachTone.Good, $"{name} helps", $"After days with {name.ToLowerInvariant()}, your recovery is {impact.Difference:0} points higher on average ({impact.DaysWith} days logged)."));
+                ? Tip(CoachArea.Journal, CoachTone.Caution, $"{name} goes with worse mornings", $"After days with {name.ToLowerInvariant()}, your recovery is {-impact.Difference:0} points lower on average ({impact.DaysWith} days logged).")
+                : Tip(CoachArea.Journal, CoachTone.Good, $"{name} goes with better mornings", $"After days with {name.ToLowerInvariant()}, your recovery is {impact.Difference:0} points higher on average ({impact.DaysWith} days logged)."));
         }
 
         return tips.Take(4).ToList();

@@ -113,7 +113,7 @@
         }
         <div class="notice" style="margin-top:auto">
             @Icons.Get("info")
-            <p>Sleep counts a night when you slept @(plan.SleepGoalPercent)% of what you needed (@Fmt.GoalName(plan.SleepGoalPercent)). On time means in bed within 30 minutes of your usual bedtime@(plan.UsualBedtime is { } usual ? $" ({usual.ToString("HH:mm", inv)})" : ""). Zone 2+ is every minute above 60% of your maximum heart rate.</p>
+            <p>Sleep counts a night when you slept @(plan.SleepGoalPercent)% of what you needed (@Fmt.GoalName(plan.SleepGoalPercent)). On time means in bed within 30 minutes of your usual bedtime@(plan.UsualBedtime is { } usual ? $" ({usual.ToString("HH:mm", inv)})" : ""). Active minutes count like the WHO does: a minute in zone 1 counts once, from zone 2 up twice.</p>
         </div>
     </section>
 </div>

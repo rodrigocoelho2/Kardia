@@ -21,6 +21,18 @@ internal sealed class DayScore
     /// </summary>
     public bool RestingEstimated { get; init; }
 
+    /// <summary>Gets the resting heart rate strain, zones and stress are measured from: your average of the last two weeks.</summary>
+    public required double RestingReference { get; init; }
+
+    /// <summary>
+    /// Gets last night's heart rate asleep when recovery was worked out from it (it's final when you wake up; Apple's
+    /// resting heart rate keeps moving through the day), or null when it wasn't.
+    /// </summary>
+    public double? RecoveryHeartRate { get; init; }
+
+    /// <summary>Gets your normal heart rate asleep.</summary>
+    public Baseline SleepingBaseline { get; init; }
+
     /// <summary>Gets the HRV baseline (the 30 days before).</summary>
     public required Baseline HrvBaseline { get; init; }
 
@@ -45,7 +57,13 @@ internal sealed class DayScore
     /// <summary>Gets the minutes asleep that night.</summary>
     public int? AsleepMinutes { get; init; }
 
-    /// <summary>Gets the sleep performance (0–100).</summary>
+    /// <summary>Gets the share of the need slept (0–100).</summary>
+    public int? SleepHours { get; init; }
+
+    /// <summary>Gets the share of the night with a calm heart (0–100), when the night had enough heart rate.</summary>
+    public int? SleepCalm { get; init; }
+
+    /// <summary>Gets the sleep score (0–100): hours against the need, regularity, efficiency and a calm heart.</summary>
     public int? SleepPerformance { get; init; }
 
     /// <summary>Gets the sleep efficiency (0–100).</summary>
@@ -54,8 +72,11 @@ internal sealed class DayScore
     /// <summary>Gets the sleep consistency (0–100).</summary>
     public int? SleepConsistency { get; init; }
 
-    /// <summary>Gets how far short of the need the night was, in minutes (never negative).</summary>
-    public int ShortfallMinutes { get; init; }
+    /// <summary>Gets how far the night was from its own need, in minutes (negative when you slept more).</summary>
+    public int GapMinutes { get; init; }
+
+    /// <summary>Gets how far short of its own need the night was, in minutes (never negative).</summary>
+    public int ShortfallMinutes => Math.Max(0, GapMinutes);
 
     /// <summary>Gets the recovery.</summary>
     public required RecoveryResult Recovery { get; init; }
@@ -68,6 +89,19 @@ internal sealed class DayScore
 
     /// <summary>Gets the strain worth aiming for, from the recovery.</summary>
     public required (double Low, double High) Target { get; init; }
+
+    /// <summary>
+    /// Gets the active minutes, counted like the WHO's 150 moderate or 75 vigorous minutes a week: a minute in zone 1 counts
+    /// once, from zone 2 up (60 % of the heart-rate reserve, vigorous) twice.
+    /// </summary>
+    public int ActiveMinutes
+    {
+        get
+        {
+            var seconds = (Load?.ZoneSeconds ?? string.Empty).Split(',').Select(static part => int.TryParse(part, out var value) ? value : 0).ToList();
+            return (int)Math.Round((seconds[0] + 2.0 * seconds.Skip(1).Sum()) / 60);
+        }
+    }
 
     /// <summary>
     /// A value of the day.
@@ -83,7 +117,7 @@ internal sealed class DayScore
 /// <summary>
 /// Works out <see cref="DayScore"/>s for a range of days from the rows in the database. It walks forward from 34 days
 /// before the range, so each day's baselines (the 30 days before it) and sleep need (the strain of the day before and
-/// the shortfall of the three nights before) are right. Pure, unit-tested.
+/// how far the three nights before were from theirs) are right. Pure, unit-tested.
 /// </summary>
 internal static class DayScoreBuilder
 {
@@ -140,7 +174,7 @@ internal static class DayScoreBuilder
         }
 
         var scores = new List<DayScore>();
-        var shortfalls = new Dictionary<DateOnly, int>();
+        var gaps = new Dictionary<DateOnly, int>();
         var strains = new Dictionary<DateOnly, double>();
         var recentNights = new List<SleepNightRow>();
         for (var day = from.AddDays(-History); day <= to; day = day.AddDays(1))
@@ -155,14 +189,14 @@ internal static class DayScoreBuilder
             var need = SleepScore.Need(
                 facts.SleepNeedMinutes,
                 strains.TryGetValue(day.AddDays(-1), out var before) ? before : null,
-                Enumerable.Range(1, 3).Select(back => shortfalls.TryGetValue(day.AddDays(-back), out var minutes) ? minutes : 0));
+                Enumerable.Range(1, 3).Select(back => gaps.TryGetValue(day.AddDays(-back), out var minutes) ? minutes : 0));
 
             nightsByDay.TryGetValue(day, out var night);
             int? asleep = night is null ? null : SleepScore.AsleepMinutes(night);
-            int? performance = asleep is { } minutes ? SleepScore.Performance(minutes, need.TotalMinutes) : null;
+            int? hours = asleep is { } minutes ? SleepScore.Performance(minutes, need.TotalMinutes) : null;
             if (asleep is { } slept)
             {
-                shortfalls[day] = Math.Max(0, need.TotalMinutes - slept);
+                gaps[day] = need.OwnMinutes - slept;
                 recentNights.Add(night!);
             }
 
@@ -171,27 +205,42 @@ internal static class DayScoreBuilder
                 continue;
             }
 
+            // Nights further back than a week say nothing about how regular you are now.
+            int? consistency = night is null ? null : SleepScore.Consistency(recentNights.Where(item => DateOnly.FromDateTime(item.NightDate) > day.AddDays(-7)).ToList());
+            int? efficiency = night is null ? null : SleepScore.Efficiency(night);
+            int? calm = night is not null && Metric(day, HealthMetric.SleepRestless) is { } restless ? (int)Math.Round(100 - restless) : null;
+            int? performance = hours is { } share ? SleepScore.Score(share, consistency, efficiency, calm) : null;
+
             var hrvBaseline = Baseline.Of(Previous(day, HealthMetric.Hrv), 50, 12);
             var restingBaseline = Baseline.Of(Previous(day, HealthMetric.RestingHeartRate), 60, 4);
+            var sleepingBaseline = Baseline.Of(Previous(day, HealthMetric.SleepingHeartRate), 53, 4);
+            var sleepingNow = sleepingBaseline.Count >= 4 ? Metric(day, HealthMetric.SleepingHeartRate) : null;
+            var hrvWeek = Enumerable.Range(0, 7).Select(back => Metric(day.AddDays(-back), HealthMetric.Hrv)).Where(static value => value > 0).Select(static value => Math.Log(value!.Value)).ToList();
             var respiratoryBaseline = Baseline.Of(Previous(day, HealthMetric.RespiratoryRate), 15, 0.8);
             var temperatureBaseline = Baseline.Of(Previous(day, HealthMetric.WristTemperature), 36.3, 0.3);
             var oxygenBaseline = Baseline.Of(Previous(day, HealthMetric.BloodOxygen), 97, 1.2);
             var recovery = RecoveryScore.Calculate(new RecoveryInputs(
                 Metric(day, HealthMetric.Hrv),
                 hrvBaseline,
-                Metric(day, HealthMetric.RestingHeartRate),
-                restingBaseline,
+                sleepingNow ?? Metric(day, HealthMetric.RestingHeartRate),
+                sleepingNow is null ? restingBaseline : sleepingBaseline,
                 Metric(day, HealthMetric.RespiratoryRate),
                 respiratoryBaseline,
                 temperatureBaseline.Count >= 4 ? Metric(day, HealthMetric.WristTemperature) : null,
                 temperatureBaseline,
-                performance));
+                performance)
+            {
+                HrvWeek = hrvWeek.Count >= 4 ? Math.Exp(hrvWeek.Average()) : null,
+            });
 
             scores.Add(new DayScore
             {
                 Date = day,
                 Values = values.TryGetValue(day, out var dayValues) ? dayValues : new Dictionary<HealthMetric, double>(),
                 RestingEstimated = estimated.Contains(day),
+                RestingReference = RestingReference(values, day),
+                RecoveryHeartRate = sleepingNow,
+                SleepingBaseline = sleepingBaseline,
                 HrvBaseline = hrvBaseline,
                 RestingBaseline = restingBaseline,
                 RespiratoryBaseline = respiratoryBaseline,
@@ -200,10 +249,12 @@ internal static class DayScoreBuilder
                 Night = night,
                 Need = need,
                 AsleepMinutes = asleep,
+                SleepHours = hours,
+                SleepCalm = calm,
                 SleepPerformance = performance,
-                SleepEfficiency = night is null ? null : SleepScore.Efficiency(night),
-                SleepConsistency = night is null ? null : SleepScore.Consistency(recentNights),
-                ShortfallMinutes = shortfalls.TryGetValue(day, out var shortfall) ? shortfall : 0,
+                SleepEfficiency = efficiency,
+                SleepConsistency = consistency,
+                GapMinutes = gaps.TryGetValue(day, out var gap) ? gap : 0,
                 Recovery = recovery,
                 Load = load,
                 Strain = strain,
@@ -212,6 +263,28 @@ internal static class DayScoreBuilder
         }
 
         return scores;
+    }
+
+    /// <summary>The days the resting heart rate behind strain, zones and stress is averaged over.</summary>
+    public const int RestingDays = 14;
+
+    /// <summary>
+    /// The resting heart rate a day is measured from: the average of the two weeks before it. One odd day (or Apple
+    /// updating today's value) can't move your zones. With fewer than four days, the day's own value joins in.
+    /// </summary>
+    /// <param name="values">The values by day, after <see cref="EstimateResting"/>.</param>
+    /// <param name="day">The day.</param>
+    /// <returns>The heart rate (60 when nothing is known).</returns>
+    internal static double RestingReference(IReadOnlyDictionary<DateOnly, Dictionary<HealthMetric, double>> values, DateOnly day)
+    {
+        double? Resting(int back) => values.TryGetValue(day.AddDays(-back), out var known) && known.TryGetValue(HealthMetric.RestingHeartRate, out var value) ? value : null;
+        var before = Enumerable.Range(1, RestingDays).Select(Resting).Where(static value => value is not null).Select(static value => value!.Value).ToList();
+        if (before.Count < 4 && Resting(0) is { } own)
+        {
+            before.Add(own);
+        }
+
+        return before.Count == 0 ? 60 : before.Average();
     }
 
     /// <summary>The usual gap between Apple's resting heart rate and the heart rate asleep, until yours is known.</summary>

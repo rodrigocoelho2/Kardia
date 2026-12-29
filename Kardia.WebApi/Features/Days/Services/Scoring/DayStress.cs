@@ -184,14 +184,18 @@ internal static class DayStress
     /// <summary>The heart rate a workout must end at for its recovery to mean something (a stroll doesn't count).</summary>
     public const int MinRecoveryPeak = 110;
 
-    /// <summary>Heart-rate recovery of a workout: how far the heart rate fell one and two minutes after the end.</summary>
+    /// <summary>
+    /// Heart-rate recovery of a workout: how far the heart rate fell one and two minutes after the end. A stored minute is
+    /// the average of its 60 seconds, so it stands for its middle; the heart rate exactly 60 and 120 seconds after the end
+    /// is read between the two minutes around it.
+    /// </summary>
     /// <param name="samples">Heart-rate minutes around the workout.</param>
     /// <param name="workout">The workout.</param>
     /// <returns>The fall after one and two minutes (null when a minute is missing).</returns>
     public static (int? One, int? Two) Recovery(IReadOnlyList<HeartRateRow> samples, WorkoutRow workout)
     {
         var endMinute = new DateTime(workout.EndedAt.Year, workout.EndedAt.Month, workout.EndedAt.Day, workout.EndedAt.Hour, workout.EndedAt.Minute, 0);
-        var at = samples.Where(sample => sample.MinuteAt >= endMinute.AddMinutes(-2) && sample.MinuteAt <= endMinute.AddMinutes(2))
+        var at = samples.Where(sample => sample.MinuteAt >= endMinute.AddMinutes(-2) && sample.MinuteAt <= endMinute.AddMinutes(3))
             .ToDictionary(static sample => sample.MinuteAt, static sample => (int)sample.Bpm);
         var peak = new[] { endMinute.AddMinutes(-1), endMinute }.Where(at.ContainsKey).Select(minute => at[minute]).DefaultIfEmpty(0).Max();
         if (peak < MinRecoveryPeak)
@@ -199,7 +203,20 @@ internal static class DayStress
             return (null, null);
         }
 
-        int? Fall(int after) => at.TryGetValue(endMinute.AddMinutes(after), out var bpm) && peak - bpm is var fall and >= -10 and <= 120 ? Math.Max(0, fall) : null;
+        double? HeartRateAt(DateTime moment)
+        {
+            var half = TimeSpan.FromSeconds(30);
+            var before = new DateTime(moment.Year, moment.Month, moment.Day, moment.Hour, moment.Minute, 0);
+            before = moment - before >= half ? before : before.AddMinutes(-1);
+            var share = (moment - before - half).TotalMinutes;
+            var (left, right) = (at.TryGetValue(before, out var a) ? a : (int?)null, at.TryGetValue(before.AddMinutes(1), out var b) ? b : (int?)null);
+            return left is { } l && right is { } r ? l + (r - l) * share
+                : share <= 0.5 && left is { } only ? only
+                : share >= 0.5 ? right
+                : null;
+        }
+
+        int? Fall(int after) => HeartRateAt(workout.EndedAt.AddMinutes(after)) is { } bpm && peak - bpm is var fall and >= -10 and <= 120 ? (int)Math.Round(Math.Max(0, fall)) : null;
         return (Fall(1), Fall(2));
     }
 

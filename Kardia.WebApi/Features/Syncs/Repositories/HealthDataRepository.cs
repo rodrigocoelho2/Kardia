@@ -127,6 +127,7 @@ internal sealed class HealthDataRepository(ISqlConnectionFactory connectionFacto
                 mx = row.MaxBpm,
                 av = row.AvgBpm,
                 mi = row.Minutes,
+                me = row.Method,
             })),
         });
 

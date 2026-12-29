@@ -72,7 +72,7 @@ public sealed class ScoringTests
         var load = StrainScore.Load(minutes, 52, 190, BiologicalSex.Male);
 
         Assert.True(load.Trimp > 50, $"TRIMP {load.Trimp}");
-        Assert.True(load.ZoneSeconds[3] >= 59 * 60, "zone 4 (80–90% of 190 bpm)");
+        Assert.True(load.ZoneSeconds[2] >= 59 * 60, "zone 3 (78% of the reserve between 52 and 190 bpm)");
         Assert.InRange(StrainScore.FromTrimp(load.Trimp), 8, 18);
     }
 

@@ -73,7 +73,8 @@ internal sealed class TestApp
         Scores = new DayScoreReader(Health);
         Seeder = demo ? new DemoSeeder(Health, SyncKeys, Journal, DayLoads, Clock) : new NoDemoSeeder();
         UserService = new UserService(Users, Profiles, Seeder, globalization, Clock, options);
-        ProfileService = new ProfileService(Profiles, Users, globalization, Clock);
+        Rebuilder = new ScoreRebuilder(Health, Users, DayLoads, NullLogger<ScoreRebuilder>.Instance);
+        ProfileService = new ProfileService(Profiles, Users, globalization, Clock, Rebuilder);
         DayService = new DayService(Users, Profiles, Health, SyncKeys, Journal, Scores, Settings, globalization, Clock);
         SettingService = new SettingService(Settings, Users, globalization);
         PlanService = new PlanService(Users, Profiles, Settings, Scores, globalization, Clock);
@@ -112,6 +113,8 @@ internal sealed class TestApp
     public ReportService ReportService { get; }
 
     public DayLoadService DayLoads { get; }
+
+    public ScoreRebuilder Rebuilder { get; }
 
     public DayScoreReader Scores { get; }
 

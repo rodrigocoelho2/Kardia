@@ -19,5 +19,5 @@ CREATE TABLE [dbo].[UserSetting]
 );
 GO
 
-EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'Goals and notification choices: the sleep goal (100, 85 or 70 % of the need), the weekly plan targets (zone 2+ minutes, daily steps, nights on the sleep goal, nights in bed on time) and which push notifications to send. No row = the defaults.',
+EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'Goals and notification choices: the sleep goal (100, 85 or 70 % of the need), the weekly plan targets (active minutes, daily steps, nights on the sleep goal, nights in bed on time) and which push notifications to send. No row = the defaults.',
     @level0type = N'SCHEMA', @level0name = N'dbo', @level1type = N'TABLE', @level1name = N'UserSetting';

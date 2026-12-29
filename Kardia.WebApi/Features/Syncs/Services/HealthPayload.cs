@@ -71,8 +71,16 @@ internal static partial class HealthPayload
     /// <summary>Gap between sleep segments that starts a new night.</summary>
     public static readonly TimeSpan NightGap = TimeSpan.FromHours(2);
 
-    /// <summary>Sessions shorter than this that end in the afternoon are naps, and are not nights.</summary>
+    /// <summary>Sessions shorter than this that end between 10:00 and <see cref="EveningHour"/> are naps, and are not nights.</summary>
     public static readonly TimeSpan ShortestNight = TimeSpan.FromHours(3);
+
+    /// <summary>Sleep that ends from this hour on is the start of the coming night, not part of last night.</summary>
+    public const int EveningHour = 22;
+
+    private static bool IsNap(DateTime start, DateTime end) => end - start < ShortestNight && end.Hour is >= 10 and < EveningHour;
+
+    /// <summary>The morning a stretch of sleep belongs to.</summary>
+    private static DateTime Morning(DateTime end) => end.Hour >= EveningHour ? end.Date.AddDays(1) : end.Date;
 
     private static readonly CultureInfo[] Cultures =
         [CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("en-US"), CultureInfo.GetCultureInfo("en-GB"), CultureInfo.GetCultureInfo("pt-PT")];
@@ -609,7 +617,7 @@ internal static partial class HealthPayload
             {
                 var start = Time(First(f, "inbedstart", "sleepstart"), zone);
                 var end = Time(First(f, "inbedend", "sleepend"), zone);
-                if (start is null || end is null || end <= start || end - start > TimeSpan.FromHours(18))
+                if (start is null || end is null || end <= start || end - start > TimeSpan.FromHours(18) || IsNap(start.Value, end.Value))
                 {
                     return;
                 }
@@ -631,7 +639,7 @@ internal static partial class HealthPayload
 
                 _nights.Add(new SleepNightRow
                 {
-                    NightDate = end.Value.Date,
+                    NightDate = Morning(end.Value),
                     BedStart = start.Value,
                     BedEnd = end.Value,
                     AwakeMinutes = (short)Math.Clamp(awake, 0, 1_000),
@@ -738,7 +746,7 @@ internal static partial class HealthPayload
                 .ToList();
 
             var nights = _nights.Concat(Nights()).GroupBy(static night => night.NightDate)
-                .Select(static group => group.OrderByDescending(static night => night.Stages.Length).ThenByDescending(static night => night.BedEnd - night.BedStart).First())
+                .Select(static group => group.OrderByDescending(static night => night.Stages.Length > 0).ThenByDescending(static night => night.CoreMinutes + night.DeepMinutes + night.RemMinutes).ThenByDescending(static night => night.BedEnd - night.BedStart).First())
                 .OrderBy(static night => night.NightDate)
                 .ToList();
 
@@ -786,9 +794,9 @@ internal static partial class HealthPayload
             var start = session.Min(static segment => segment.Start);
             var end = session.Max(static segment => segment.End);
             var asleepEnd = staged.Max(static segment => segment.End);
-            if (end - start < ShortestNight && asleepEnd.Hour is >= 10 and < 20)
+            if (IsNap(start, asleepEnd))
             {
-                return null;   // a nap
+                return null;
             }
 
             // Overlapping sources (iPhone and Watch) are flattened: each minute counts once, the later segment wins.
@@ -826,7 +834,7 @@ internal static partial class HealthPayload
 
             return new SleepNightRow
             {
-                NightDate = asleepEnd.Date,
+                NightDate = Morning(asleepEnd),
                 BedStart = start,
                 BedEnd = end,
                 AwakeMinutes = (short)counts[(int)SleepStage.Awake],

@@ -98,6 +98,9 @@ internal static class KardiaStartup
         services.AddSingleton<IDayScoreReader, DayScoreReader>();
         services.AddSingleton<IDayLoadService, DayLoadService>();
         services.AddSingleton<IDayService, DayService>();
+        services.AddSingleton<ScoreRebuilder>();
+        services.AddSingleton<IScoreRebuilder>(static provider => provider.GetRequiredService<ScoreRebuilder>());
+        services.AddHostedService(static provider => provider.GetRequiredService<ScoreRebuilder>());
 
         // Demo
         if (demoMode)

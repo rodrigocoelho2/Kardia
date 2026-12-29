@@ -99,11 +99,11 @@ internal static class AiPrompt
         var sleep = today.Sleep;
         if (sleep.HasNight)
         {
-            text.AppendLine(inv, $"Last night: asleep {H(sleep.AsleepMinutes)} of {H(sleep.NeedMinutes)} needed ({N(sleep.Performance)} %), in bed {sleep.BedStart:HH:mm}-{sleep.BedEnd:HH:mm}, deep {sleep.DeepMinutes} min, REM {sleep.RemMinutes} min, efficiency {N(sleep.Efficiency)} %, consistency {N(sleep.Consistency)} %.");
+            text.AppendLine(inv, $"Last night: asleep {H(sleep.AsleepMinutes)} of {H(sleep.NeedMinutes)} needed ({N(sleep.HoursPercent)} %), sleep score {N(sleep.Performance)} (hours, regularity, efficiency, calm heart {N(sleep.CalmPercent)} %), in bed {sleep.BedStart:HH:mm}-{sleep.BedEnd:HH:mm}, deep {sleep.DeepMinutes} min, REM {sleep.RemMinutes} min, efficiency {N(sleep.Efficiency)} %, consistency {N(sleep.Consistency)} %.");
         }
 
         text.AppendLine(inv, $"Tonight: needs {H(sleep.TonightNeedMinutes)}; sleep goal {sleep.GoalPercent} % = {H(sleep.TonightGoalMinutes)}{(sleep.Bedtime is { } bed ? $", bedtime {bed:HH:mm}" : string.Empty)}.");
-        text.AppendLine(inv, $"Strain today so far: {N(today.Strain.Score, 1)} (target {today.Strain.TargetLow:0.0}-{today.Strain.TargetHigh:0.0}), zone 2+ {today.Strain.ZoneMinutes.Skip(1).Sum()} min, steps {N(today.Strain.Steps)}.");
+        text.AppendLine(inv, $"Strain today so far: {N(today.Strain.Score, 1)} (target {today.Strain.TargetLow:0.0}-{today.Strain.TargetHigh:0.0}), active minutes {today.Strain.ActiveMinutes} (zone 1 once, zone 2+ twice, as the WHO counts), steps {N(today.Strain.Steps)}.");
         if (today.Stress.Ready)
         {
             var highs = today.Stress.Blocks.Where(static b => b.Level >= 2).Select(static b => b.At.ToString("HH:mm", CultureInfo.InvariantCulture)).ToList();
@@ -175,12 +175,12 @@ internal static class AiPrompt
             if (journal.Impacts.Count > 0)
             {
                 text.AppendLine("Habits and next-morning recovery: " + string.Join("; ", journal.Impacts.Select(impact =>
-                    string.Format(inv, "{0}: {1:0} % after vs {2:0} % without ({3:+0;-0} points, {4} days)", impact.Name, impact.RecoveryWith, impact.RecoveryWithout, impact.Difference, impact.DaysWith))) + ".");
+                    string.Format(inv, "{0}: {1:0} % after vs {2:0} % without ({3:+0;-0} points, {4} days, {5})", impact.Name, impact.RecoveryWith, impact.RecoveryWithout, impact.Difference, impact.DaysWith, impact.Clear ? "clear" : "could be chance"))) + ".");
             }
         }
 
         text.AppendLine();
-        text.AppendLine($"Last {input.Days.Count} days (date, recovery %, strain, asleep h, sleep %, bedtime, HRV ms, resting HR, steps, zone 2+ min, daylight min, Health Monitor flags):");
+        text.AppendLine($"Last {input.Days.Count} days (date, recovery %, strain, asleep h, sleep score, bedtime, HRV ms, resting HR, steps, active min, daylight min, Health Monitor flags):");
         foreach (var day in input.Days.Where(static d => d.Recovery is not null || d.Strain is not null || d.AsleepMinutes is not null))
         {
             text.AppendLine(inv, $"{day.Date:MM-dd},{N(day.Recovery)},{N(day.Strain, 1)},{(day.AsleepMinutes is { } asleep ? (asleep / 60.0).ToString("0.0", inv) : "-")},{N(day.SleepPerformance)},{(day.BedStart is { } start ? start.ToString("HH:mm", inv) : "-")},{N(day.Hrv)},{N(day.RestingHeartRate)},{N(day.Steps)},{day.ActiveMinutes},{N(day.DaylightMinutes)},{(day.HealthFlags.Count > 0 ? string.Join("+", day.HealthFlags) : "-")}");

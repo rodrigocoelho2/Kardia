@@ -9,7 +9,7 @@ public sealed class UserSetting
     /// <summary>Gets or sets the share of the sleep need to aim for each night: 100, 85 or 70.</summary>
     public byte SleepGoalPercent { get; set; } = 100;
 
-    /// <summary>Gets or sets the minutes in heart-rate zone 2 or higher to reach each week.</summary>
+    /// <summary>Gets or sets the active minutes to reach each week.</summary>
     public short ActiveMinutesWeek { get; set; } = 150;
 
     /// <summary>Gets or sets the daily steps to average over the week.</summary>

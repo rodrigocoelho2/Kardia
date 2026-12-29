@@ -44,11 +44,14 @@ else
             <div class="card-head"><h2>Time in each zone</h2><span>@Fmt.Duration(strain.ZoneMinutes.Skip(1).Sum()) in zone 2 and up</span></div>
             @for (var z = 4; z >= 0; z--)
             {
-                <div class="zone z@(z + 1)" title="Zone @(z + 1), from @((strain.MaxHeartRate * (0.5 + z * 0.1)).ToString("0", inv)) bpm">
+                <div class="zone z@(z + 1)" title="Zone @(z + 1), from @(z < strain.ZoneStarts.Count ? strain.ZoneStarts[z] : 0) bpm">
                     <span>@zoneNames[z]</span><span aria-hidden="true"><i style="width:@((strain.ZoneMinutes[z] * 100.0 / zoneMax).ToString("0.0", inv))%;--i:@(4 - z)"></i></span><b>@Fmt.Duration(strain.ZoneMinutes[z])</b>
                 </div>
             }
-            <p class="muted">Your maximum is @strain.MaxHeartRate bpm. Zone 2 starts at @((strain.MaxHeartRate * 0.6).ToString("0", inv)).</p>
+            @if (strain.ZoneStarts.Count == 5)
+            {
+                <p class="muted">Yours start at @(string.Join(", ", strain.ZoneStarts.Take(4))) and @strain.ZoneStarts[4] bpm: they follow your resting heart rate and your maximum of @strain.MaxHeartRate.</p>
+            }
         </section>
 
         @foreach (var workout in strain.Workouts)
@@ -68,7 +71,7 @@ else
         {
             <section class="card rise">
                 <h2>No workouts @(Model.IsToday ? "yet" : "this day")</h2>
-                <p class="muted">@(tip?.Text ?? "Walks and errands still count: every minute above half your maximum heart rate adds strain.")</p>
+                <p class="muted">@(tip?.Text ?? "Walks and errands still count: every minute your heart works a little harder than at rest adds strain.")</p>
             </section>
         }
 
