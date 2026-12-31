@@ -91,12 +91,12 @@ public sealed class ScoringTests
     [Fact]
     public void SleepNeedAddsStrainAndDebt()
     {
-        var rested = SleepScore.Need(450, 6, [0, 0, 0]);
-        var tired = SleepScore.Need(450, 14, [60, 90, 30]);
+        var rested = SleepScore.Need(450, 6, 0);
+        var tired = SleepScore.Need(450, 14, 45);
 
         Assert.Equal(450, rested.TotalMinutes);
         Assert.Equal(24, tired.StrainMinutes);
-        Assert.True(tired.DebtMinutes > 0 && tired.DebtMinutes <= 45);
+        Assert.Equal(450 + 24 + 45, tired.TotalMinutes);
         Assert.True(tired.TotalMinutes > rested.TotalMinutes);
     }
 

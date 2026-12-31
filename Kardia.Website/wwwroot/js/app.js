@@ -191,6 +191,8 @@
       var card = form.closest(".card");
       card.querySelector("[data-goal-bed]").textContent = labels[at].getAttribute("data-bed");
       card.querySelector("[data-goal-sleep]").textContent = labels[at].getAttribute("data-sleep");
+      var next = card.querySelector("[data-goal-next]");
+      if (next) next.textContent = labels[at].getAttribute("data-next");
       changed();
       fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" })
         .then(function (r) { if (!r.ok) form.submit(); }).catch(function () { form.submit(); });

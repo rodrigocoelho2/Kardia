@@ -56,7 +56,7 @@
                 <span class="chip warn">Not connected</span>
             }
         </div>
-        <div class="devices" role="group" aria-label="Your device">
+        <div class="wear" role="group" aria-label="Your device">
             @foreach (var (id, icon, name) in devices)
             {
                 <button type="button" data-device="@id" aria-pressed="@(id == picked ? "true" : "false")">@Icons.Get(icon)<span>@name</span></button>

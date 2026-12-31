@@ -39,7 +39,7 @@ else
 {
     @if (outside >= 2)
     {
-        <a class="nudge rise" href="/health@(dateLink)">@Icons.Get("shield")<span><b>@outside signs outside your range</b> last night. See the Health Monitor</span>@Icons.Get("right")</a>
+        <a class="nudge rise" href="/health@(dateLink)">@Icons.Get("shield")<span><b>@outside signs outside your range</b> last night. @(day.Health.Reason is { } reason ? $"{reason} can do this on its own" : "See the Health Monitor")</span>@Icons.Get("right")</a>
     }
     <div class="sheet">
         <section class="card rise lead-card" @(ai ? "data-ai-card" : "") data-topic="@AiCoachTopic.Overview" data-date="@(Model.IsToday ? "" : Fmt.Iso(Model.Date))" data-ask="Explain my day" aria-live="polite">
@@ -134,7 +134,7 @@ else
                     <span class="crescent"></span>
                     <svg viewBox="0 0 390 70" preserveAspectRatio="none"><path d="M0 34 C60 6 120 18 180 32 C250 48 310 10 390 22 V70 H0 Z" opacity=".7" fill="#2A2869" /><path d="M0 52 C80 26 160 44 230 50 C300 56 350 34 390 40 V70 H0 Z" fill="#1B1A4C" /></svg>
                 </span>
-                <span class="night-t"><span>In bed tonight by</span><b>@Fmt.Clock(sleep.Bedtime)</b><span>@Fmt.Duration(sleep.TonightGoalMinutes > 0 ? sleep.TonightGoalMinutes : sleep.TonightNeedMinutes) of sleep@(sleep.WakeAt is { } wake ? $", up at {Fmt.Clock(wake)}" : "")</span></span>
+                <span class="night-t"><span>In bed tonight by</span><b>@Fmt.Clock(sleep.Bedtime)</b><span>@Fmt.Duration(sleep.TonightGoalMinutes > 0 ? sleep.TonightGoalMinutes : sleep.TonightNeedMinutes) of sleep@(sleep.WakeAt is { } wake ? $", up at {Fmt.Clock(wake)}" : "")</span>@if (day.Forecast.Ready) { <span class="night-next">Tomorrow's recovery: about <b>@day.Forecast.Recovery[Math.Max(0, Array.IndexOf(new[] { 100, 85, 70 }, sleep.GoalPercent))]%</b></span> }</span>
             </a>
         }
 

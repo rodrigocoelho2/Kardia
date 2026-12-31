@@ -26,7 +26,7 @@ public sealed class AccuracyTests
     private static List<HeartRateRow> Minutes(DateTime from, int count, int bpm) => Enumerable.Range(0, count).Select(i => new HeartRateRow { MinuteAt = from.AddMinutes(i), Bpm = (short)bpm }).ToList();
 
     [Fact]
-    public void SleepDebt_IsWhatYouMissed_AndNeverAddsToItself()
+    public void SleepDebt_SettlesWhenEveryNightIsTheSame()
     {
         // Every night half an hour under the need, for two months.
         var nights = Enumerable.Range(0, 60).Select(back => Night(Day.AddDays(-back), 420)).ToList();
@@ -35,14 +35,29 @@ public sealed class AccuracyTests
 
         Assert.All(scores, static score => Assert.Equal(30, score.ShortfallMinutes));
         Assert.Equal(90, scores.TakeLast(3).Sum(static score => score.ShortfallMinutes));
-        Assert.Equal(22, scores[^1].Need.DebtMinutes);
+        Assert.InRange(scores[^1].Need.DebtMinutes, 35, 38);
     }
 
     [Fact]
-    public void ALongNight_PaysTheDebtBack()
+    public void SleepingTheWholeNeed_ClearsTheDebt()
     {
-        Assert.Equal(0, SleepScore.Need(450, null, [-60, 30, 30]).DebtMinutes);
-        Assert.Equal(15, SleepScore.Need(450, null, [0, 30, 30]).DebtMinutes);
+        Assert.Equal(0, SleepScore.DebtAfter(new SleepNeed(450, 0, 66), 520));
+        Assert.Equal(36, SleepScore.DebtAfter(new SleepNeed(450, 0, 66), 450));
+    }
+
+    [Fact]
+    public void AShortNight_WeighsMostOnTheNextOne_AndFades()
+    {
+        var owed = new List<int>();
+        var debt = 0;
+        foreach (var slept in new int?[] { 330, 450, 450, null, 450, 450 })
+        {
+            debt = SleepScore.DebtAfter(new SleepNeed(450, 0, debt), slept);
+            owed.Add(debt);
+        }
+
+        Assert.Equal([66, 36, 20, 11, 0, 0], owed);
+        Assert.Equal(SleepScore.LargestDebt, SleepScore.DebtAfter(new SleepNeed(450, 40, 90), 60));
     }
 
     [Theory]

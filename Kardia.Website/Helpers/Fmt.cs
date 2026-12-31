@@ -168,7 +168,7 @@ public static class Fmt
     /// <returns>The class.</returns>
     public static string SignClass(HealthSignStatus status) => status switch
     {
-        HealthSignStatus.InRange => "in",
+        HealthSignStatus.InRange or HealthSignStatus.Harmless => "in",
         HealthSignStatus.Outside => "out",
         HealthSignStatus.FarOutside => "far",
         _ => "none",
@@ -181,10 +181,40 @@ public static class Fmt
     {
         HealthSignStatus.InRange => "In range",
         HealthSignStatus.None => sign.Value is null ? "Not measured" : "Learning your range",
+        HealthSignStatus.Harmless => sign.Key switch
+        {
+            "hrv" => "Higher than usual, a good sign",
+            "resting" => "Lower than usual, a good sign",
+            _ => (sign.Value ?? 0) > sign.Typical ? "Higher than usual, nothing to watch" : "Lower than usual, nothing to watch",
+        },
         _ => (sign.Value ?? 0) > sign.Typical
             ? (sign.Status == HealthSignStatus.FarOutside ? "Much higher than usual" : "Higher than usual")
             : (sign.Status == HealthSignStatus.FarOutside ? "Much lower than usual" : "Lower than usual"),
     };
+
+    /// <summary>Minutes from midnight as a clock time (−30 is 23:30).</summary>
+    /// <param name="minutes">The minutes.</param>
+    /// <returns>The time.</returns>
+    public static string ClockOf(int minutes) => $"{((minutes + 1440) % 1440) / 60:00}:{((minutes + 1440) % 1440) % 60:00}";
+
+    /// <summary>The name of a body clock.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The name.</returns>
+    public static string BodyClockName(BodyClockType type) => type switch
+    {
+        BodyClockType.Early => "Early bird",
+        BodyClockType.Late => "Night owl",
+        _ => "In between",
+    };
+
+    /// <summary>What the distance between working-day and weekend sleep means.</summary>
+    /// <param name="shift">How much later the middle of your sleep is at the weekend, in minutes.</param>
+    /// <returns>The text.</returns>
+    public static string BodyClockText(int shift) => Math.Abs(shift) < 30
+        ? "Weekends and working days line up, which is just what a body clock likes."
+        : shift < 0
+            ? $"At the weekend you sleep {Duration(-shift)} earlier than on working days, which usually means your week runs later than your body wants."
+            : $"At the weekend you sleep {Duration(shift)} later. Your body feels it like {(shift < 90 ? "a time zone" : $"{Math.Round(shift / 60.0):0} time zones")} on Friday and back on Monday. Getting up within an hour of your usual time makes Mondays easier.";
 
     /// <summary>The icon of a Health Monitor sign.</summary>
     /// <param name="key">The sign key.</param>

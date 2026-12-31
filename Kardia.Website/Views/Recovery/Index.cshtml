@@ -57,6 +57,10 @@ else
             {
                 <p class="muted">Recovery compares last night's HRV, heart rate, breathing and sleep with your own 30-day normal.</p>
             }
+            @if (rec.Hrv is not null && rec.BaselineNights < 14)
+            {
+                <p class="notice">Still learning you: @rec.BaselineNights of 14 nights. The score gets steadier as they come in.</p>
+            }
             @for (var i = 0; i < rows.Count; i++)
             {
                 var (name, value, unit, push, text) = rows[i];

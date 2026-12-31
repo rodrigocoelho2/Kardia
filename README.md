@@ -390,15 +390,18 @@ until then, typical values for adults).
 | **Strain** | Banister TRIMP over the day's heart rate per minute (heart-rate reserve from your resting HR, averaged over the two weeks before, to your maximum — yours, or 208 − 0.7 × age), counted from 20% of the reserve, then `21 × (1 − e^(−TRIMP/118))`. Zones 1–5 start at 50/60/70/80/90% of the same reserve (Karvonen). When your maximum changes, the whole history is worked out again. |
 | **Active minutes** | a minute in zone 1 counts once, from zone 2 up twice (like the WHO's 150 moderate or 75 vigorous minutes a week). |
 | **Strain target** | centred on `5.5 + 0.115 × recovery` (4–19), ± 1. |
-| **Sleep need** | base (7 h 30 or yours) + 4 min per strain point above 8 (max 40) + a quarter of what the last three nights missed of their own base + strain, longer nights paying it back (max 45). |
+| **Sleep need** | base (7 h 30 or yours) + 4 min per strain point above 8 (max 40) + 55% of what the night before missed of its whole need, its own catching up included, so a short night weighs most on the next one and fades (under 10 min counts as nothing, max 90). |
 | **Sleep** | score = asleep / need × (0.7 + 0.3 × quality), quality = 40% consistency + 30% efficiency + 30% calm heart (the share of the night less than a tenth of your reserve above your usual heart rate asleep). The weights are Kardia's own. A night is its longest stretch of sleep: naps and sleep hours later never stretch it; efficiency = asleep / in bed; consistency = 100 − 0.85 × the spread (in minutes) of your bed and wake times. Bedtime = your usual wake-up − need − 15 min to fall asleep. |
 | **Biological age** | each factor adds or takes off years against the typical value for your age and sex (e.g. VO₂ max: 0.45 years per ml/kg/min, up to ±5), the total is damped (× 0.85) and capped at ±12 years. Pace compares now with 90 days ago. |
-| **Health Monitor** | each sign against your last 30 days: mean ± 1.5 standard deviations is your typical range (blood oxygen only counts when low); beyond 2.5 is far outside. Needs 7 nights of your own values. |
+| **Health Monitor** | each sign against your last 30 days: mean ± 1.5 standard deviations is your typical range (blood oxygen only counts when low); beyond 2.5 is far outside. Only the side that can be a warning is flagged (HRV and oxygen down, the others up). When what you marked the day before, or a strain well past its target, accounts for every sign that's off, Kardia says so and doesn't send a notification unless two of them are far outside. Needs 7 nights of your own values. |
 | **Stress** | 10-minute blocks from waking up: share of the heart-rate reserve above resting, `(HR − rest) / (max − rest)`, mapped from 6% (0, calm) to 34% (3, high). Blocks overlapping a workout, with 150+ steps or above 40% of the reserve are movement and skipped, and so is the block after. |
 | **Energy bank** | starts at recovery (50 without one); every awake minute spends 0.03 (0.015 when calm), stress 0.015 × level more, moving 0.03 + 0.35 × the share of the reserve. |
 | **Heart-rate recovery** | the higher of the last two minutes of the workout minus the heart rate exactly 60 and 120 seconds after the end, read between the minutes around it (workouts ending above 110 bpm). |
 | **Cardio load** | mean daily TRIMP of the last 7 days ÷ that of the last 28 (needs 21 days with heart rate; days without the Watch are left out, and today only counts once it raises the ratio). Productive strain = the strain of 1.0–1.3 × your 28-day daily load. |
 | **Weekly plan** | Monday to Sunday. Sleep: asleep ≥ goal % × the night's need. On time: in bed within 30 min of the median bedtime of the 14 nights before. Suggested targets: your last four weeks, one step up. |
+| **Tomorrow's recovery** | a ridge regression on your last 90 mornings (at least 7): today's strain, today's recovery and the share of the need you sleep, pulled towards typical effects until your own data outweighs them. The spread is how far real mornings landed from it. |
+| **Workout cost** | mean recovery the morning after each kind of workout (at least 5 days) against mornings after days without one; faded when it could be chance (Welch, 5%). Back to normal = the first morning within 3 points, only from workouts followed by rest days. |
+| **Body clock** | the method of the Munich ChronoType Questionnaire over 60 nights: the middle of your weekend sleep, less half the extra weekend sleep. Before 03:15 early bird, after 05:15 night owl. The shift is the distance between the middle of working-day and weekend sleep. |
 | **Assessment** | 40 % strain on target (within the day's target ± 1, finished days), 40 % sleep performance, 20 % sleep consistency. 85+ Peak, 70+ Strong, 55+ Fair. |
 | **Journal** | mean next-morning recovery after days with a habit vs without, once there are at least 5 of each in the last 90 days. The coach only speaks of it when the difference passes Welch's t-test at 1%; the rest says it could be chance. |
 
@@ -485,4 +488,8 @@ JSON, every call with the `x-api-key` header. `userId` is the account's id (32 h
 ## Licences
 
 Font: Figtree, SIL Open Font License (`Kardia.Website/wwwroot/fonts`).
+The catching up on sleep, the workout cost, the recovery forecast and the health alert's everyday reasons build on
+[NOOP](https://github.com/ryanbr/noop) (PolyForm Noncommercial 1.0.0; Required Notice: Copyright 2026 NoopApp), so this
+part of Kardia is for non-commercial use only.
+
 Not affiliated with Apple, Garmin, WHOOP or Bevel; Apple Watch and Apple Health are trademarks of Apple Inc.

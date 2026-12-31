@@ -6,6 +6,7 @@ using Kardia.WebApi.Features.Days.Models.DTOs;
 using Kardia.WebApi.Features.Days.Services.Scoring;
 using Kardia.WebApi.Features.Garmin.Repositories;
 using Kardia.WebApi.Features.Garmin.Services;
+using Kardia.WebApi.Features.Journals.Models.Entities;
 using Kardia.WebApi.Features.Journals.Repositories;
 using Kardia.WebApi.Features.Journals.Services;
 using Kardia.WebApi.Features.Profiles.Repositories;
@@ -104,7 +105,8 @@ internal sealed class DayService(
         var recent = scores.TakeLast(31).SkipLast(1).ToList();
 
         var samples = await _healthDataRepository.HeartRatesListAsync(id, day.ToDateTime(TimeOnly.MinValue), day.AddDays(1).ToDateTime(TimeOnly.MinValue));
-        var history = await _healthDataRepository.WorkoutsListAsync(id, day.AddDays(-59), day);
+        var season = await _healthDataRepository.WorkoutsListAsync(id, first, day);
+        var history = season.Where(workout => DateOnly.FromDateTime(workout.StartedAt) >= day.AddDays(-59)).ToList();
         var workouts = history.Where(workout => DateOnly.FromDateTime(workout.StartedAt) == day).ToList();
         var steps = (await _healthDataRepository.SamplesListAsync(id, day.ToDateTime(TimeOnly.MinValue), day.AddDays(1).ToDateTime(TimeOnly.MinValue)))
             .Where(static sample => sample.Metric == (int)HealthMetric.Steps).ToList();
@@ -114,7 +116,7 @@ internal sealed class DayService(
         var impact = JournalImpacts.Calculate(journal.Select(static entry => (DateOnly.FromDateTime(entry.DayDate), entry.Tag)), scores).FirstOrDefault();
 
         // Tonight: the need after today's strain and the recent shortfalls, and when to be in bed for the usual wake-up time.
-        var tonight = SleepScore.Need(facts.SleepNeedMinutes, score.Strain, scores.TakeLast(3).Reverse().Select(static s => s.GapMinutes));
+        var tonight = SleepScore.Need(facts.SleepNeedMinutes, score.Strain, score.DebtAfter);
         var nights = scores.Where(static s => s.Night is not null).Select(static s => s.Night!).TakeLast(7).ToList();
         var setting = await _settingRepository.GetAsync(id) ?? UserSetting.Defaults;
         var tonightGoal = SleepScore.Goal(tonight.TotalMinutes, setting.SleepGoalPercent);
@@ -135,7 +137,7 @@ internal sealed class DayService(
             Strain = Strain(score, facts, samples, workouts, history, isToday ? now : null),
             HeartRates = Curve(samples),
             Recent = scores.TakeLast(14).Select(Summary).ToList(),
-            Health = Health(score),
+            Health = Health(score, HealthNote.Reason(HealthMonitor.Of(score), TagsOf(journal, day.AddDays(-1)), scores.Count > 1 ? scores[^2] : null)),
             CardioLoad = Cardio(scores, isToday ? today : null),
             HrvTrend = scores.TakeLast(30).Select(static s => new TrendPointDTO { Date = s.Date, Value = s.Value(HealthMetric.Hrv) }).ToList(),
             Coach = CoachWriter.Write(new CoachContext(score, recent, isToday, now, tonight, bedtime?.Bedtime, impact) { Sex = facts.Sex }),
@@ -144,6 +146,21 @@ internal sealed class DayService(
             facts.MaxHeartRate, score.Recovery.Score, isToday ? now : null);
         dto.Stress = Stress(stress, score.RestingReference);
         dto.Energy = Energy(stress);
+        dto.BodyClock = Clock(BodyClock.Of(scores.TakeLast(BodyClock.Days).Where(static s => s.Night is not null).Select(static s => s.Night!).ToList()));
+        dto.Forecast = isToday ? Forecast(RecoveryForecast.After(scores, now.Hour >= 20)) : new ForecastDTO();
+        var (rest, costs) = WorkoutCosts.Of(season, scores);
+        dto.Strain.RestDayRecovery = rest is { } normal ? (int)normal : null;
+        dto.Strain.Costs = costs.Select(static cost => new WorkoutCostDTO
+        {
+            Kind = cost.Kind,
+            Sessions = cost.Sessions,
+            Recovery = (int)cost.Recovery,
+            Difference = (int)cost.Difference,
+            Strain = cost.Strain,
+            Clear = cost.Clear,
+            DaysToNormal = cost.DaysToNormal,
+        }).ToList();
+        dto.Strain.HeartHours = Math.Round(dto.HeartRates.Count / 12.0, 1);
         return ServiceApiResponse<DayDTO>.Success(dto);
     }
 
@@ -195,8 +212,8 @@ internal sealed class DayService(
                 Max = values.Count > 0 ? values.Max() : null,
                 Low = last.Low,
                 High = last.High,
-                InRangeDays = points.Count(static p => p.Sign.Status is HealthSignStatus.InRange),
-                OutsideDays = points.Count(static p => p.Sign.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside),
+                InRangeDays = points.Count(static p => p.Sign.Status is HealthSignStatus.InRange or HealthSignStatus.Harmless),
+                OutsideDays = points.Count(static p => HealthMonitor.IsOff(p.Sign)),
                 Days = points.Select(static p => new HealthPointDTO { Date = p.Date, Value = p.Sign.Value, Low = p.Sign.Low, High = p.Sign.High, Status = p.Sign.Status }).ToList(),
             };
         }).ToList();
@@ -213,8 +230,9 @@ internal sealed class DayService(
 
     /// <summary>The Health Monitor of a day.</summary>
     /// <param name="score">The day.</param>
+    /// <param name="reason">An everyday reason for the signs that are off, when there is one.</param>
     /// <returns>The monitor.</returns>
-    internal static HealthMonitorDTO Health(DayScore score)
+    internal static HealthMonitorDTO Health(DayScore score, string? reason = null)
     {
         var signs = HealthMonitor.Of(score);
         var judged = signs.Count(static sign => sign.Status is not HealthSignStatus.None);
@@ -222,7 +240,8 @@ internal sealed class DayService(
         {
             Ready = judged > 0,
             Judged = judged,
-            InRange = signs.Count(static sign => sign.Status is HealthSignStatus.InRange),
+            InRange = judged - HealthMonitor.Outside(signs),
+            Reason = reason,
             Signs = signs.Select(static sign => new HealthSignDTO
             {
                 Key = sign.Key,
@@ -290,6 +309,7 @@ internal sealed class DayService(
         SleepingBaseline = Math.Round(score.SleepingBaseline.Mean, 0),
         Pushes = score.Recovery.Parts.ToDictionary(static part => part.Key, static part => Math.Round(part.Push * 2, 2)),
         SleepPerformance = score.SleepPerformance,
+        BaselineNights = score.HrvBaseline.Count,
         TargetLow = score.Target.Low,
         TargetHigh = score.Target.High,
     };
@@ -472,7 +492,33 @@ internal sealed class DayService(
         ActiveMinutes = ActiveMinutes(score),
         NeedMinutes = score.Need.TotalMinutes,
         BedStart = score.Night?.BedStart,
-        HealthFlags = HealthMonitor.Of(score).Where(static sign => sign.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside).Select(static sign => sign.Key).ToList(),
+        HealthFlags = HealthMonitor.Of(score).Where(HealthMonitor.IsOff).Select(static sign => sign.Key).ToList(),
+    };
+
+    /// <summary>The habits marked on a day.</summary>
+    private static List<JournalTag> TagsOf(IEnumerable<JournalEntry> journal, DateOnly day) => journal
+        .Where(entry => DateOnly.FromDateTime(entry.DayDate) == day && Enum.TryParse<JournalTag>(entry.Tag, out _))
+        .Select(static entry => Enum.Parse<JournalTag>(entry.Tag)).ToList();
+
+    private static BodyClockDTO Clock(BodyClockResult? clock) => clock is null ? new BodyClockDTO() : new BodyClockDTO
+    {
+        Ready = true,
+        Type = clock.Type,
+        WeekBed = clock.WeekBed,
+        WeekWake = clock.WeekWake,
+        WeekendBed = clock.WeekendBed,
+        WeekendWake = clock.WeekendWake,
+        Middle = clock.Middle,
+        Shift = clock.Shift,
+        Nights = clock.Nights,
+    };
+
+    private static ForecastDTO Forecast(ForecastResult? forecast) => forecast is null ? new ForecastDTO() : new ForecastDTO
+    {
+        Ready = true,
+        Recovery = [forecast.At(100), forecast.At(85), forecast.At(70)],
+        Spread = (int)forecast.Spread,
+        Mornings = forecast.Mornings,
     };
 
     private static double? Round(double? value, int digits) => value is { } number ? Math.Round(number, digits) : null;

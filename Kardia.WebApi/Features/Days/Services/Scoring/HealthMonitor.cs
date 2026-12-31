@@ -18,7 +18,8 @@ internal sealed record HealthSign(string Key, string Name, double? Value, string
 /// <summary>
 /// The Health Monitor: last night's HRV, resting heart rate, respiratory rate, blood oxygen and wrist temperature, each
 /// against your own typical range (your 30-day mean ± 1.5 spreads). A sign needs 7 days of your own values before it
-/// is judged. Pure, unit-tested.
+/// is judged. Illness and tiredness move them one way (HRV and oxygen down, the others up), so only that side is ever a
+/// warning. Pure, unit-tested.
 /// </summary>
 internal static class HealthMonitor
 {
@@ -41,23 +42,28 @@ internal static class HealthMonitor
         var temperature = day.Value(HealthMetric.WristTemperature);
         return
         [
-            Sign("hrv", "Heart rate variability", day.Value(HealthMetric.Hrv), "ms", day.HrvBaseline, 0, lowOnly: false),
-            Sign("resting", "Resting heart rate", day.Value(HealthMetric.RestingHeartRate), "bpm", day.RestingBaseline, 0, lowOnly: false) with { Estimated = day.RestingEstimated },
-            Sign("respiratory", "Respiratory rate", day.Value(HealthMetric.RespiratoryRate), "rpm", day.RespiratoryBaseline, 1, lowOnly: false),
-            Sign("oxygen", "Blood oxygen", day.Value(HealthMetric.BloodOxygen), "%", day.OxygenBaseline, 0, lowOnly: true, cap: 100),
+            Sign("hrv", "Heart rate variability", day.Value(HealthMetric.Hrv), "ms", day.HrvBaseline, 0, warnsLow: true),
+            Sign("resting", "Resting heart rate", day.Value(HealthMetric.RestingHeartRate), "bpm", day.RestingBaseline, 0, warnsLow: false) with { Estimated = day.RestingEstimated },
+            Sign("respiratory", "Respiratory rate", day.Value(HealthMetric.RespiratoryRate), "rpm", day.RespiratoryBaseline, 1, warnsLow: false),
+            Sign("oxygen", "Blood oxygen", day.Value(HealthMetric.BloodOxygen), "%", day.OxygenBaseline, 0, warnsLow: true, cap: 100),
 
             // Temperature is shown as the change from your normal, like the Watch does.
             Sign("temperature", "Wrist temperature", temperature is { } t ? t - day.TemperatureBaseline.Mean : null, "°C",
-                day.TemperatureBaseline with { Mean = 0 }, 1, lowOnly: false),
+                day.TemperatureBaseline with { Mean = 0 }, 1, warnsLow: false),
         ];
     }
 
-    /// <summary>How many judged signs sit outside their range.</summary>
+    /// <summary>Whether a sign is outside its range on the side that can be a warning.</summary>
+    /// <param name="sign">The sign.</param>
+    /// <returns>True when it is.</returns>
+    public static bool IsOff(HealthSign sign) => sign.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside;
+
+    /// <summary>How many signs are outside their range on the side that can be a warning.</summary>
     /// <param name="signs">The signs.</param>
     /// <returns>The count.</returns>
-    public static int Outside(IEnumerable<HealthSign> signs) => signs.Count(static sign => sign.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside);
+    public static int Outside(IEnumerable<HealthSign> signs) => signs.Count(IsOff);
 
-    private static HealthSign Sign(string key, string name, double? value, string unit, Baseline baseline, int decimals, bool lowOnly, double? cap = null)
+    private static HealthSign Sign(string key, string name, double? value, string unit, Baseline baseline, int decimals, bool warnsLow, double? cap = null)
     {
         var low = Math.Round(baseline.Mean - TypicalSpread * baseline.Sd, decimals);
         var high = Math.Round(Math.Min(cap ?? double.MaxValue, baseline.Mean + TypicalSpread * baseline.Sd), decimals);
@@ -66,14 +72,10 @@ internal static class HealthMonitor
         if (value is { } v && baseline.Count >= MinimumDays)
         {
             var z = baseline.Sd <= 0 ? 0 : (v - baseline.Mean) / baseline.Sd;
-            if (lowOnly)
-            {
-                z = Math.Min(0, z);
-            }
-
             // Judged on the numbers shown, so "68 ms" is never "outside 53–68 ms".
-            var inside = shown >= low && (lowOnly || shown <= high);
+            var inside = shown >= low && shown <= high;
             status = inside || Math.Abs(z) <= TypicalSpread ? HealthSignStatus.InRange
+                : z < 0 != warnsLow ? HealthSignStatus.Harmless
                 : Math.Abs(z) <= FarSpread ? HealthSignStatus.Outside
                 : HealthSignStatus.FarOutside;
         }

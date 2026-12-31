@@ -21,9 +21,16 @@
     var last = nights.Where(static n => n.From is not null).Select(static n => n.From!.Value + n.Minutes).DefaultIfEmpty(1200).Max() + 15;
 
     // Tonight's three goals: less sleep means a later bedtime for the same wake-up.
-    int Goal(int percent) => (int)(Math.Round(sleep.TonightNeedMinutes * percent / 100.0 / 5) * 5);
+    int Goal(int percent) => percent >= 100 ? sleep.TonightNeedMinutes : (int)(Math.Round(sleep.TonightNeedMinutes * percent / 100.0 / 5) * 5);
     var goals = new[] { (Percent: 100, Name: "Peak"), (Percent: 85, Name: "Perform"), (Percent: 70, Name: "Get by") };
     var chosen = Math.Max(0, Array.FindIndex(goals, g => g.Percent == sleep.GoalPercent));
+
+    string Next(int percent) => day.Forecast.Ready ? day.Forecast.Recovery[Math.Max(0, Array.FindIndex(goals, g => g.Percent == percent))].ToString(inv) : "";
+
+    // The body clock's two lanes share one scale.
+    var clock = day.BodyClock;
+    var clockFrom = Math.Min(clock.WeekBed, clock.WeekendBed) - 20;
+    var clockSpan = Math.Max(1, Math.Max(clock.WeekWake, clock.WeekendWake) + 20 - clockFrom);
 
     var light = week.Select(static d => d.DaylightMinutes).ToList();
     var lightKnown = light.Where(static m => m is not null).Select(static m => m!.Value).ToList();
@@ -74,12 +81,16 @@ else
                         <span class="thumb" aria-hidden="true"></span>
                         @foreach (var (percent, name) in goals)
                         {
-                            <label data-bed="@Fmt.Clock(bedtime.AddMinutes(sleep.TonightGoalMinutes - Goal(percent)))" data-sleep="@Fmt.Duration(Goal(percent))">
+                            <label data-bed="@Fmt.Clock(bedtime.AddMinutes(sleep.TonightGoalMinutes - Goal(percent)))" data-sleep="@Fmt.Duration(Goal(percent))" data-next="@Next(percent)">
                                 <input type="radio" name="sleepGoalPercent" value="@percent" checked="@(sleep.GoalPercent == percent)" /><span>@name</span>
                             </label>
                         }
                         <noscript><button class="btn ghost small" type="submit">Set</button></noscript>
                     </form>
+                }
+                @if (Model.IsToday && day.Forecast.Ready)
+                {
+                    <div class="tonight-next"><span>Tomorrow's recovery<small>usually within @day.Forecast.Spread points, from your last @day.Forecast.Mornings mornings</small></span><b><i data-goal-next>@Next(sleep.GoalPercent)</i>%</b></div>
                 }
                 <p>You need @Fmt.Duration(sleep.TonightNeedMinutes): @Fmt.Duration(sleep.NeedBaseMinutes) as always@(sleep.TonightStrainMinutes > 0 ? $", {Fmt.Duration(sleep.TonightStrainMinutes)} for today's strain" : "")@(sleep.TonightDebtMinutes > 0 ? $", {Fmt.Duration(sleep.TonightDebtMinutes)} to catch up" : "").</p>
             </section>
@@ -124,6 +135,24 @@ else
             </div>
             <div class="facts"><span><b>@Fmt.Duration(asleep.Count > 0 ? (int)asleep.Average() : null)</b>average</span><span><b>@(shares.Count > 0 ? shares.Average().ToString("0", inv) : "–")%</b>of the need</span><span><b>@Fmt.Duration(sleep.DebtMinutes)</b>short last night</span></div>
         </section>
+
+        @if (clock.Ready)
+        {
+            <section class="card rise" id="body-clock">
+                <div class="card-head"><h2>Your body clock</h2><span>@Fmt.BodyClockName(clock.Type)</span></div>
+                <div class="nights clock2">
+                    @foreach (var (name, bed, up) in new[] { ("Week", clock.WeekBed, clock.WeekWake), ("Weekend", clock.WeekendBed, clock.WeekendWake) })
+                    {
+                        <div class="@(name == "Weekend" ? "on" : "")">
+                            <span>@name</span>
+                            <span class="lane"><i style="left:@(((bed - clockFrom) * 100.0 / clockSpan).ToString("0.0", inv))%;width:@(((up - bed) * 100.0 / clockSpan).ToString("0.0", inv))%;--i:0"><em>@Fmt.ClockOf(bed)</em><b>@Fmt.ClockOf(up)</b></i></span>
+                        </div>
+                    }
+                </div>
+                <p>@Fmt.BodyClockText(clock.Shift)</p>
+                <p class="muted">Left alone, the middle of your sleep would fall around @Fmt.ClockOf(clock.Middle). From your last @clock.Nights nights.</p>
+            </section>
+        }
 
         <partial name="_AiCard" model='new AiCardModel(AiCoachTopic.Sleep, Model.IsToday ? null : Model.Date, "Explain my sleep")' />
 

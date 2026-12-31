@@ -52,6 +52,84 @@ public sealed class DayDTO
 
     /// <summary>Gets or sets the energy bank: the charge you woke up with and how the day spent it.</summary>
     public EnergyDTO Energy { get; set; } = new();
+
+    /// <summary>Gets or sets what tomorrow's recovery is likely to be (today only).</summary>
+    public ForecastDTO Forecast { get; set; } = new();
+
+    /// <summary>Gets or sets when your body likes to sleep.</summary>
+    public BodyClockDTO BodyClock { get; set; } = new();
+}
+
+/// <summary>What tomorrow's recovery is likely to be.</summary>
+public sealed class ForecastDTO
+{
+    /// <summary>Gets or sets a value indicating whether there are enough mornings to say.</summary>
+    public bool Ready { get; set; }
+
+    /// <summary>Gets or sets the recovery with 100, 85 and 70 % of tonight's need slept, in that order.</summary>
+    public List<int> Recovery { get; set; } = [];
+
+    /// <summary>Gets or sets how far real mornings usually land from it, in points.</summary>
+    public int Spread { get; set; }
+
+    /// <summary>Gets or sets how many of your mornings it was worked out from.</summary>
+    public int Mornings { get; set; }
+}
+
+/// <summary>When your body likes to sleep. Times are minutes from midnight (negative = before it).</summary>
+public sealed class BodyClockDTO
+{
+    /// <summary>Gets or sets a value indicating whether there are enough nights to say.</summary>
+    public bool Ready { get; set; }
+
+    /// <summary>Gets or sets the type.</summary>
+    public BodyClockType Type { get; set; }
+
+    /// <summary>Gets or sets the usual bedtime before a working day.</summary>
+    public int WeekBed { get; set; }
+
+    /// <summary>Gets or sets the usual wake-up on a working day.</summary>
+    public int WeekWake { get; set; }
+
+    /// <summary>Gets or sets the usual bedtime before a weekend day.</summary>
+    public int WeekendBed { get; set; }
+
+    /// <summary>Gets or sets the usual wake-up at the weekend.</summary>
+    public int WeekendWake { get; set; }
+
+    /// <summary>Gets or sets the middle of a night's sleep when nothing wakes you.</summary>
+    public int Middle { get; set; }
+
+    /// <summary>Gets or sets how much later the middle of your sleep is at the weekend, in minutes (negative = earlier).</summary>
+    public int Shift { get; set; }
+
+    /// <summary>Gets or sets the nights it was worked out from.</summary>
+    public int Nights { get; set; }
+}
+
+/// <summary>What one kind of workout does to the next morning's recovery.</summary>
+public sealed class WorkoutCostDTO
+{
+    /// <summary>Gets or sets the workout.</summary>
+    public string Kind { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the days with it.</summary>
+    public int Sessions { get; set; }
+
+    /// <summary>Gets or sets the average recovery the morning after.</summary>
+    public int Recovery { get; set; }
+
+    /// <summary>Gets or sets the points against the morning after a day without workouts (negative = it costs you).</summary>
+    public int Difference { get; set; }
+
+    /// <summary>Gets or sets the average strain of those days.</summary>
+    public double? Strain { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the difference stands out from chance.</summary>
+    public bool Clear { get; set; }
+
+    /// <summary>Gets or sets the mornings until recovery is back to normal, when known.</summary>
+    public int? DaysToNormal { get; set; }
 }
 
 /// <summary>The stress monitor of a day.</summary>
@@ -195,6 +273,9 @@ public sealed class RecoveryDTO
 
     /// <summary>Gets or sets the sleep score that went into it.</summary>
     public int? SleepPerformance { get; set; }
+
+    /// <summary>Gets or sets how many mornings with HRV your normal is made of (the last 30 days).</summary>
+    public int BaselineNights { get; set; }
 
     /// <summary>Gets or sets the strain range worth aiming for today.</summary>
     public double TargetLow { get; set; }
@@ -360,6 +441,15 @@ public sealed class StrainDTO
 
     /// <summary>Gets or sets the average one-minute heart-rate recovery of the last 60 days.</summary>
     public double? RecoveryAverage { get; set; }
+
+    /// <summary>Gets or sets what each kind of workout does to the next morning, the costliest first.</summary>
+    public List<WorkoutCostDTO> Costs { get; set; } = [];
+
+    /// <summary>Gets or sets the average recovery after a day without workouts.</summary>
+    public int? RestDayRecovery { get; set; }
+
+    /// <summary>Gets or sets the hours of the day with heart rate.</summary>
+    public double HeartHours { get; set; }
 }
 
 /// <summary>The heart-rate recovery of one workout.</summary>
@@ -520,6 +610,9 @@ public sealed class HealthMonitorDTO
 
     /// <summary>Gets or sets how many signs were judged.</summary>
     public int Judged { get; set; }
+
+    /// <summary>Gets or sets an everyday reason that accounts for every sign that's off, from the day before (e.g. "Alcohol"), or null.</summary>
+    public string? Reason { get; set; }
 
     /// <summary>Gets or sets the signs.</summary>
     public List<HealthSignDTO> Signs { get; set; } = [];

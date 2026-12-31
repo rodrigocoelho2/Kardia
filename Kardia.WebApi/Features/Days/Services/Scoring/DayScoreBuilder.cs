@@ -75,6 +75,9 @@ internal sealed class DayScore
     /// <summary>Gets how far the night was from its own need, in minutes (negative when you slept more).</summary>
     public int GapMinutes { get; init; }
 
+    /// <summary>Gets what the nights up to this one leave to make up in the next, in minutes.</summary>
+    public int DebtAfter { get; init; }
+
     /// <summary>Gets how far short of its own need the night was, in minutes (never negative).</summary>
     public int ShortfallMinutes => Math.Max(0, GapMinutes);
 
@@ -117,7 +120,7 @@ internal sealed class DayScore
 /// <summary>
 /// Works out <see cref="DayScore"/>s for a range of days from the rows in the database. It walks forward from 34 days
 /// before the range, so each day's baselines (the 30 days before it) and sleep need (the strain of the day before and
-/// how far the three nights before were from theirs) are right. Pure, unit-tested.
+/// what the nights before still owe) are right. Pure, unit-tested.
 /// </summary>
 internal static class DayScoreBuilder
 {
@@ -191,6 +194,7 @@ internal static class DayScoreBuilder
         var scores = new List<DayScore>();
         var gaps = new Dictionary<DateOnly, int>();
         var strains = new Dictionary<DateOnly, double>();
+        var owed = 0;
         var recentNights = new List<SleepNightRow>();
         for (var day = from.AddDays(-History); day <= to; day = day.AddDays(1))
         {
@@ -204,7 +208,7 @@ internal static class DayScoreBuilder
             var need = SleepScore.Need(
                 facts.SleepNeedMinutes,
                 strains.TryGetValue(day.AddDays(-1), out var before) ? before : null,
-                Enumerable.Range(1, 3).Select(back => gaps.TryGetValue(day.AddDays(-back), out var minutes) ? minutes : 0));
+                owed);
 
             nightsByDay.TryGetValue(day, out var night);
             int? asleep = night is null ? null : SleepScore.AsleepMinutes(night);
@@ -214,6 +218,8 @@ internal static class DayScoreBuilder
                 gaps[day] = need.OwnMinutes - slept;
                 recentNights.Add(night!);
             }
+
+            owed = SleepScore.DebtAfter(need, asleep);
 
             if (day < from)
             {
@@ -270,6 +276,7 @@ internal static class DayScoreBuilder
                 SleepEfficiency = efficiency,
                 SleepConsistency = consistency,
                 GapMinutes = gaps.TryGetValue(day, out var gap) ? gap : 0,
+                DebtAfter = owed,
                 Recovery = recovery,
                 Load = load,
                 Strain = strain,

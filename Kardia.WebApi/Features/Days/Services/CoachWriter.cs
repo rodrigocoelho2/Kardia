@@ -77,12 +77,11 @@ internal static class CoachWriter
 
         // Sleep debt and tonight.
         var need = context.TonightNeed;
-        var shortfall = Math.Max(0, context.Recent.TakeLast(2).Sum(static score => score.GapMinutes) + day.GapMinutes);
         if (context.Bedtime is { } bedtime && context.IsToday)
         {
             tips.Add(need.DebtMinutes >= 20
                 ? Tip(CoachArea.Sleep, need.DebtMinutes >= 40 ? CoachTone.Caution : CoachTone.Neutral, "Pay back your sleep",
-                    $"Your last three nights came up {Duration(shortfall)} short. Tonight you need {Duration(need.TotalMinutes)}, {need.DebtMinutes} min of it to catch up: be in bed by {bedtime:HH:mm}.")
+                    $"You still owe your body {Duration(need.DebtMinutes)} from the last nights. Tonight you need {Duration(need.TotalMinutes)} with that: be in bed by {bedtime:HH:mm}.")
                 : Tip(CoachArea.Sleep, CoachTone.Neutral, $"Bed by {bedtime:HH:mm}",
                     $"To wake up fully recovered you'll need {Duration(need.TotalMinutes)} tonight{(need.StrainMinutes > 0 ? $", {need.StrainMinutes} min more than usual after today's strain" : string.Empty)}."));
         }

@@ -124,7 +124,22 @@ internal static class AiPrompt
         if (today.Health.Ready)
         {
             var signs = today.Health.Signs.Select(sign => $"{sign.Name} {N(sign.Value, sign.Decimals)}{sign.Unit} (typical {sign.Low.ToString(sign.Decimals == 0 ? "0" : "0.0", inv)}-{sign.High.ToString(sign.Decimals == 0 ? "0" : "0.0", inv)}, {sign.Status})");
-            text.AppendLine(inv, $"Health Monitor: {today.Health.InRange} of {today.Health.Judged} in range. {string.Join("; ", signs)}.");
+            text.AppendLine(inv, $"Health Monitor: {today.Health.InRange} of {today.Health.Judged} in range. {string.Join("; ", signs)}. Harmless means outside the range on the good side.{(today.Health.Reason is { } reason ? $" Likely everyday reason: {reason}." : string.Empty)}");
+        }
+
+        if (today.Forecast.Ready)
+        {
+            text.AppendLine(inv, $"Tomorrow's recovery, estimated from {today.Forecast.Mornings} of their own mornings: {today.Forecast.Recovery[0]} % after sleeping all of tonight's need, {today.Forecast.Recovery[1]} % with 85 % of it, {today.Forecast.Recovery[2]} % with 70 % (plus or minus {today.Forecast.Spread}).");
+        }
+
+        if (today.BodyClock.Ready)
+        {
+            text.AppendLine(inv, $"Body clock: {today.BodyClock.Type} type; sleep sits {today.BodyClock.Shift} min later at weekends than on working days.");
+        }
+
+        if (today.Strain.Costs.Count > 0)
+        {
+            text.AppendLine(inv, $"Recovery the morning after each workout (after a day without: {N(today.Strain.RestDayRecovery)} %): {string.Join("; ", today.Strain.Costs.Select(static cost => $"{cost.Kind} {cost.Recovery} % ({cost.Sessions} days{(cost.Clear ? string.Empty : ", may be chance")})"))}.");
         }
 
         var load = today.CardioLoad;

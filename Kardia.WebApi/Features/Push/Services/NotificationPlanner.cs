@@ -65,10 +65,13 @@ internal static class NotificationPlanner
         }
 
         var flagged = day.Health.Signs.Where(static sign => sign.Status is HealthSignStatus.Outside or HealthSignStatus.FarOutside).ToList();
-        if (setting.NotifyHealth && flagged.Count >= 2 && now.Hour >= MorningFrom && now.Hour < 22)
+
+        // A drink or a hard day the day before explains most odd nights: the app still shows them, but they don't ring.
+        var explained = day.Health.Reason is not null && flagged.Count(static sign => sign.Status is HealthSignStatus.FarOutside) < 2;
+        if (setting.NotifyHealth && flagged.Count >= 2 && !explained && now.Hour >= MorningFrom && now.Hour < 22)
         {
             var body = string.Join("; ", flagged.Select(static sign => $"{sign.Name} {Value(sign)} (usually {Number(sign.Low, sign.Decimals)}–{Number(sign.High, sign.Decimals)})"))
-                + ". Worth taking it easy and seeing how you feel.";
+                + (day.Health.Reason is { } reason ? $". {reason} can do this on its own; take it easy today." : ". Worth taking it easy and seeing how you feel.");
             list.Add(new Notification($"health:{date}", new PushMessage($"Health Monitor: {flagged.Count} signs outside your range", body, "/health", "health")));
         }
 

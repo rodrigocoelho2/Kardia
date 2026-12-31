@@ -13,10 +13,7 @@ internal sealed record SleepNeed(int BaseMinutes, int StrainMinutes, int DebtMin
     /// <summary>Gets the total need in minutes.</summary>
     public int TotalMinutes => BaseMinutes + StrainMinutes + DebtMinutes;
 
-    /// <summary>
-    /// Gets the need of the night on its own, without the catching up. Debt is counted from this one: counted from the
-    /// total, a debt would add to itself night after night.
-    /// </summary>
+    /// <summary>Gets the need of the night on its own, without the catching up.</summary>
     public int OwnMinutes => BaseMinutes + StrainMinutes;
 }
 
@@ -36,8 +33,17 @@ internal static class SleepScore
     /// <summary>Minutes added to the need per strain point above 8 (a hard day needs more sleep).</summary>
     public const double MinutesPerStrainPoint = 4;
 
-    /// <summary>The share of the last three nights' shortfall added to the need.</summary>
-    public const double DebtShare = 0.25;
+    /// <summary>
+    /// The share of what a night missed (its debt included) that the next one has to make up. It fades by itself: a night
+    /// two hours short asks for 66 minutes more, then 36, 20 and 11.
+    /// </summary>
+    public const double DebtShare = 0.55;
+
+    /// <summary>Less than this isn't worth planning for.</summary>
+    public const int SmallestDebt = 10;
+
+    /// <summary>The most a night can be asked to make up.</summary>
+    public const int LargestDebt = 90;
 
     /// <summary>The time it usually takes to fall asleep.</summary>
     public const int LatencyMinutes = 15;
@@ -47,13 +53,25 @@ internal static class SleepScore
     /// </summary>
     /// <param name="baseMinutes">Your base need.</param>
     /// <param name="strainBefore">The strain of the day before the night.</param>
-    /// <param name="recentGaps">How far each of up to three nights before was from its own need (negative = slept more, which pays debt back).</param>
+    /// <param name="debtMinutes">What the nights before still owe (see <see cref="DebtAfter"/>).</param>
     /// <returns>The need.</returns>
-    public static SleepNeed Need(int baseMinutes, double? strainBefore, IEnumerable<int> recentGaps)
+    public static SleepNeed Need(int baseMinutes, double? strainBefore, int debtMinutes)
     {
         var strain = strainBefore is { } value && value > 8 ? (int)Math.Round(Math.Min(40, (value - 8) * MinutesPerStrainPoint)) : 0;
-        var debt = (int)Math.Round(Math.Clamp(recentGaps.Take(3).Sum() * DebtShare, 0, 45));
-        return new SleepNeed(baseMinutes, strain, debt);
+        return new SleepNeed(baseMinutes, strain, debtMinutes);
+    }
+
+    /// <summary>
+    /// What a night leaves to make up in the next one. Sleeping the whole need clears it; more than that isn't banked.
+    /// </summary>
+    /// <param name="need">The night's need, its debt included.</param>
+    /// <param name="asleepMinutes">The minutes asleep, or null without a night (what was owed just fades).</param>
+    /// <returns>The minutes.</returns>
+    public static int DebtAfter(SleepNeed need, int? asleepMinutes)
+    {
+        var missed = asleepMinutes is { } slept ? Math.Max(0, need.TotalMinutes - slept) : need.DebtMinutes;
+        var debt = (int)Math.Round(missed * DebtShare);
+        return debt < SmallestDebt ? 0 : Math.Min(debt, LargestDebt);
     }
 
     /// <summary>

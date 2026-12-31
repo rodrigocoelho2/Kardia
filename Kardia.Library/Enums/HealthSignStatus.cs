@@ -14,4 +14,7 @@ public enum HealthSignStatus
 
     /// <summary>Far outside it.</summary>
     FarOutside,
+
+    /// <summary>Outside it, but on the side that's no warning (HRV up, resting heart rate down): never flagged.</summary>
+    Harmless,
 }

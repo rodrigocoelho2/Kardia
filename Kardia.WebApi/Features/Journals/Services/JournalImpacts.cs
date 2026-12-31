@@ -62,11 +62,12 @@ internal static class JournalImpacts
         return [.. impacts.OrderByDescending(static impact => impact.Clear).ThenByDescending(static impact => Math.Abs(impact.Difference))];
     }
 
-    /// <summary>Whether two groups of mornings really differ (Welch's t-test at about 1 in 100).</summary>
+    /// <summary>Whether two groups of mornings really differ (Welch's t-test).</summary>
     /// <param name="with">Recovery after days with the habit.</param>
     /// <param name="without">Recovery after days without it.</param>
+    /// <param name="z">How strict: 2.576 is wrong about 1 time in 100, 1.96 about 1 in 20.</param>
     /// <returns>True when chance is an unlikely explanation.</returns>
-    internal static bool IsClear(IReadOnlyList<double> with, IReadOnlyList<double> without)
+    internal static bool IsClear(IReadOnlyList<double> with, IReadOnlyList<double> without, double z = 2.576)
     {
         static double Variance(IReadOnlyList<double> values)
         {
@@ -80,8 +81,7 @@ internal static class JournalImpacts
         var freedom = (a + b) * (a + b) / (a * a / (with.Count - 1) + b * b / (without.Count - 1));
         var t = Math.Abs(with.Average() - without.Average()) / Math.Sqrt(a + b);
 
-        // The two-sided 1 % point of Student's t, to within a few hundredths from 4 degrees of freedom up.
-        var z = 2.576;
+        // The two-sided point of Student's t, to within a few hundredths from 4 degrees of freedom up.
         var needed = z + (z * z * z + z) / (4 * freedom) + (5 * Math.Pow(z, 5) + 16 * z * z * z + 3 * z) / (96 * freedom * freedom);
         return t >= needed;
     }

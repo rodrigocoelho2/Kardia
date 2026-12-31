@@ -32,11 +32,15 @@ else
             @if (day.HeartRates.Count > 1)
             {
                 @Charts.DayHeart(Model.Date, day.HeartRates, Model.IsToday, $"Heart rate through the day, between {strain.MinBpm} and {strain.MaxBpm} bpm")
+                @if (!Model.IsToday && strain.HeartHours is > 0 and < 10)
+                {
+                    <p class="notice">Only @strain.HeartHours.ToString("0", inv) hours of heart rate reached Kardia that day, so its strain is probably too low.</p>
+                }
                 <div class="facts"><span><b>@(strain.MinBpm?.ToString(inv) ?? "–")</b>lowest</span><span><b>@(strain.AvgBpm?.ToString(inv) ?? "–")</b>average</span><span><b>@((Model.IsToday ? strain.CurrentBpm : strain.MaxBpm)?.ToString(inv) ?? "–")</b>@(Model.IsToday ? "now" : "highest")</span></div>
             }
             else
             {
-                <p class="muted">No heart rate yet for this day. It shows up after the next sync from your iPhone.</p>
+                <p class="muted">No heart rate yet for this day. It shows up after the next sync.</p>
             }
         </section>
 
@@ -99,6 +103,24 @@ else
                 </details>
             }
         </section>
+
+        @if (strain.Costs.Count > 0)
+        {
+            var most = Math.Max(10, strain.Costs.Max(static c => Math.Abs(c.Difference)));
+            <section class="card rise" id="workout-cost">
+                <div class="card-head tall"><span><h2>What each workout costs you</h2><small>recovery the morning after, against @strain.RestDayRecovery% after a day without</small></span></div>
+                @for (var i = 0; i < strain.Costs.Count; i++)
+                {
+                    var cost = strain.Costs[i];
+                    <div class="push @(cost.Clear ? "" : "unsure")">
+                        <div><b>@Fmt.WorkoutName(cost.Kind)</b><span><b>@Fmt.Signed(cost.Difference)</b> points</span></div>
+                        <span class="lean @(cost.Difference >= 0 ? "up" : "down")" style="--w:@Math.Clamp(Math.Abs(cost.Difference) * 48.0 / most, 2.5, 48).ToString("0.0", inv)%;--i:@i" aria-hidden="true"><i></i></span>
+                        <small>@cost.Sessions times@(cost.Strain is { } usual ? $", usually on days of {Fmt.One(usual)} strain" : "")@(!cost.Clear ? ". Too close to call yet" : cost.DaysToNormal is { } back ? $". Back to normal on morning {back}" : "")</small>
+                    </div>
+                }
+                <p class="muted">From the last 90 days. It shows what goes together, not what causes what.</p>
+            </section>
+        }
 
         <section class="card rise">
             <div class="card-head"><h2>Seven days</h2><span>@Fmt.One(weekAverage) on average</span></div>
